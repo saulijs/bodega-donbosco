@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Gestión de Bodega</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F3EEE2;
+    --surface:#FFFFFF;
+    --surface-alt:#ECE5D3;
+    --ink:#20281F;
+    --ink-soft:#5B6252;
+    --accent:#BE5F27;
+    --accent-dark:#8F4319;
+    --accent-soft:#F4E3D2;
+    --teal:#2E6B58;
+    --teal-soft:#E1EDE5;
+    --amber:#B18A2E;
+    --amber-soft:#F3EAD2;
+    --danger:#9F3E2E;
+    --danger-soft:#F1DDD5;
+    --border:#DCD2B7;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Inter',sans-serif;
+    background:var(--bg);
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(32,40,31,0.05) 1px, transparent 0);
+    background-size: 22px 22px;
+    color:var(--ink);
+    min-height:100vh;
+  }
+  h1,h2,h3,h4{font-family:'Space Grotesk',sans-serif; margin:0; letter-spacing:.2px;}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  button{font-family:inherit; cursor:pointer;}
+  input,select,textarea{font-family:'Inter',sans-serif;}
+  #app{min-height:100vh;}
+
+  /* ---------- LOGIN / SETUP ---------- */
+  .center-screen{
+    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .catalog-card{
+    background:var(--surface);
+    width:100%; max-width:420px;
+    border:1px solid var(--border);
+    border-radius:14px;
+    box-shadow:0 18px 40px -18px rgba(32,40,31,.35);
+    padding:36px 32px 28px;
+    position:relative;
+    overflow:hidden;
+  }
+  .catalog-card::before{
+    content:"";
+    position:absolute; left:0; top:64px; width:100%; height:1px;
+    background:repeating-linear-gradient(90deg, var(--border) 0 6px, transparent 6px 11px);
+  }
+  .catalog-hole{
+    position:absolute; top:18px; right:20px;
+    width:16px; height:16px; border-radius:50%;
+    background:var(--bg); border:1px solid var(--border);
+  }
+  .brand-row{display:flex; align-items:center; gap:12px; margin-bottom:26px;}
+  .brand-logo{width:44px; height:44px; border-radius:8px; object-fit:cover; border:1px solid var(--border); background:var(--surface-alt);}
+  .brand-logo-placeholder{width:44px; height:44px; border-radius:8px; background:var(--accent-soft); color:var(--accent-dark); display:flex; align-items:center; justify-content:center; font-family:'Space Grotesk'; font-weight:700; border:1px solid var(--border);}
+  .brand-name{font-size:17px; font-weight:700; line-height:1.2;}
+  .brand-sub{font-size:11.5px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:1.2px; margin-top:2px;}
+  .eyebrow{font-family:'IBM Plex Mono'; font-size:11px; text-transform:uppercase; letter-spacing:1.6px; color:var(--accent-dark); margin-bottom:6px;}
+  .field-label{font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-bottom:6px; display:block;}
+  .cedula-input{
+    width:100%; padding:14px 14px; font-size:20px; letter-spacing:2px;
+    font-family:'IBM Plex Mono'; border:1.5px solid var(--border); border-radius:8px;
+    background:var(--bg); color:var(--ink); text-align:center;
+  }
+  .cedula-input:focus{outline:none; border-color:var(--accent);}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    padding:11px 18px; border-radius:8px; border:1px solid transparent;
+    font-weight:600; font-size:13.5px; transition:transform .08s ease, opacity .15s;
+  }
+  .btn:active{transform:scale(.98);}
+  .btn-primary{background:var(--accent); color:#fff;}
+  .btn-primary:hover{background:var(--accent-dark);}
+  .btn-block{width:100%;}
+  .btn-ghost{background:transparent; color:var(--ink-soft); border-color:var(--border);}
+  .btn-ghost:hover{background:var(--surface-alt);}
+  .btn-teal{background:var(--teal); color:#fff;}
+  .btn-teal:hover{opacity:.88;}
+  .btn-danger{background:var(--danger); color:#fff;}
+  .btn-sm{padding:6px 11px; font-size:12px; border-radius:6px;}
+  .err-msg{background:var(--danger-soft); color:var(--danger); font-size:12.5px; padding:9px 12px; border-radius:7px; margin-top:12px; font-weight:600;}
+  .ok-msg{background:var(--teal-soft); color:var(--teal); font-size:12.5px; padding:9px 12px; border-radius:7px; margin-top:12px; font-weight:600;}
+  .hint{font-size:11.5px; color:var(--ink-soft); margin-top:14px; line-height:1.5;}
+
+  /* ---------- SHELL ---------- */
+  .shell{display:flex; min-height:100vh;}
+  .sidebar{
+    width:230px; flex-shrink:0; background:var(--ink); color:#EFEADE;
+    display:flex; flex-direction:column; padding:20px 14px;
+  }
+  .sidebar-brand{display:flex; align-items:center; gap:10px; padding:6px 8px 20px; border-bottom:1px solid rgba(255,255,255,.12); margin-bottom:14px;}
+  .sidebar-logo{width:34px; height:34px; border-radius:7px; object-fit:cover; background:#3A4536;}
+  .sidebar-logo-ph{width:34px; height:34px; border-radius:7px; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-family:'Space Grotesk'; font-weight:700; font-size:14px;}
+  .sidebar-name{color:#fff; font-size:13.5px; font-weight:700; line-height:1.25;}
+  .sidebar-sub{color:#B9C0AE; font-size:10px; text-transform:uppercase; letter-spacing:1px;}
+  .nav-item{
+    display:flex; align-items:center; gap:10px; padding:9px 11px; border-radius:7px;
+    color:#D7DBC9; font-size:13px; font-weight:500; margin-bottom:2px; border:1px solid transparent;
+  }
+  .nav-item:hover{background:rgba(255,255,255,.06); color:#fff;}
+  .nav-item.active{background:var(--accent); color:#fff; font-weight:600;}
+  .nav-icon{width:16px; text-align:center; font-size:13px;}
+  .nav-group-label{font-size:10px; text-transform:uppercase; letter-spacing:1.2px; color:#8B9280; margin:16px 8px 6px;}
+  .sidebar-footer{margin-top:auto; padding-top:14px; border-top:1px solid rgba(255,255,255,.12);}
+  .session-chip{display:flex; align-items:center; gap:8px; padding:8px; border-radius:8px; background:rgba(255,255,255,.06); margin-bottom:8px;}
+  .session-dot{width:8px; height:8px; border-radius:50%; background:#6FCB9C; flex-shrink:0;}
+  .session-name{color:#fff; font-size:12px; font-weight:600; line-height:1.2;}
+  .session-role{color:#AEB59D; font-size:10.5px;}
+
+  .main{flex:1; min-width:0; padding:26px 32px 60px; overflow-y:auto;}
+  .topbar{display:flex; align-items:center; justify-content:space-between; margin-bottom:22px;}
+  .topbar h1{font-size:21px;}
+  .topbar-sub{color:var(--ink-soft); font-size:12.5px; margin-top:3px;}
+
+  .cards-row{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; margin-bottom:26px;}
+  .stat-tag{
+    background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px 16px 14px;
+    position:relative;
+  }
+  .stat-tag::after{content:""; position:absolute; top:12px; right:12px; width:9px; height:9px; border-radius:50%; border:1.5px solid var(--border); background:var(--bg);}
+  .stat-num{font-family:'Space Grotesk'; font-size:28px; font-weight:700;}
+  .stat-label{font-size:11.5px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.8px; margin-top:3px;}
+
+  .panel{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:22px; margin-bottom:20px;}
+  .panel-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; gap:12px; flex-wrap:wrap;}
+  .panel-head h3{font-size:15.5px;}
+
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{
+    text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.7px; color:var(--ink-soft);
+    padding:8px 10px; border-bottom:1.5px solid var(--border); font-weight:700; white-space:nowrap;
+  }
+  td{padding:10px 10px; border-bottom:1px solid var(--border); vertical-align:middle;}
+  tr:last-child td{border-bottom:none;}
+  tr:hover td{background:var(--surface-alt);}
+  .cell-mono{font-family:'IBM Plex Mono'; font-size:12px; color:var(--ink-soft);}
+  .empty-row td{text-align:center; color:var(--ink-soft); padding:30px; font-size:13px;}
+
+  .badge{
+    display:inline-flex; align-items:center; gap:5px; font-family:'IBM Plex Mono'; font-size:10.5px;
+    font-weight:600; text-transform:uppercase; letter-spacing:.6px; padding:4px 9px; border-radius:20px;
+    border:1.3px dashed currentColor;
+  }
+  .b-disponible{background:var(--teal-soft); color:var(--teal);}
+  .b-prestado{background:var(--accent-soft); color:var(--accent-dark);}
+  .b-mantenimiento{background:var(--amber-soft); color:var(--amber);}
+  .b-baja{background:var(--danger-soft); color:var(--danger);}
+  .b-prestamo{background:var(--accent-soft); color:var(--accent-dark);}
+  .b-devolucion{background:var(--teal-soft); color:var(--teal);}
+  .b-cond-excelente{background:var(--teal-soft); color:var(--teal);}
+  .b-cond-bueno{background:#EAF0DE; color:#54732C;}
+  .b-cond-malo{background:var(--amber-soft); color:var(--amber);}
+  .b-cond-dañado{background:var(--danger-soft); color:var(--danger);}
+
+  .toolbar{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+  .search-input, .select-input, .text-input{
+    padding:8px 11px; border:1.3px solid var(--border); border-radius:7px; background:var(--bg); font-size:12.8px; color:var(--ink);
+  }
+  .search-input:focus, .select-input:focus, .text-input:focus{outline:none; border-color:var(--accent);}
+
+  .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px 16px;}
+  .form-grid .full{grid-column:1/-1;}
+  .form-field label{display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:5px;}
+  .form-field input, .form-field select, .form-field textarea{
+    width:100%; padding:9px 11px; border:1.3px solid var(--border); border-radius:7px; background:var(--bg); color:var(--ink); font-size:13px;
+  }
+  .form-field textarea{resize:vertical; min-height:64px;}
+  .form-field input:focus, .form-field select:focus, .form-field textarea:focus{outline:none; border-color:var(--accent);}
+  .form-actions{display:flex; gap:10px; margin-top:18px; justify-content:flex-end;}
+
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(20,24,17,.45); display:flex; align-items:center; justify-content:center;
+    padding:20px; z-index:50;
+  }
+  .modal-box{background:var(--surface); border-radius:12px; width:100%; max-width:560px; max-height:90vh; overflow-y:auto; padding:24px 26px; border:1px solid var(--border); box-shadow:0 30px 60px -20px rgba(0,0,0,.35);}
+  .modal-title{font-size:16.5px; margin-bottom:4px;}
+  .modal-sub{font-size:12px; color:var(--ink-soft); margin-bottom:18px;}
+  .close-x{position:absolute; top:16px; right:18px; background:none; border:none; font-size:18px; color:var(--ink-soft);}
+  .modal-box{position:relative;}
+
+  .receipt{
+    border:1.3px dashed var(--border); border-radius:10px; padding:14px 16px; background:var(--surface-alt); margin-bottom:10px; position:relative;
+  }
+  .receipt-top{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;}
+  .receipt-item{font-family:'Space Grotesk'; font-weight:700; font-size:14px;}
+  .receipt-meta{font-size:11.5px; color:var(--ink-soft); margin-top:2px;}
+  .receipt-stamp{transform:rotate(-6deg);}
+
+  .empty-state{text-align:center; padding:50px 20px; color:var(--ink-soft);}
+  .empty-state .big-icon{font-size:34px; margin-bottom:10px;}
+
+  .avatar-logo-upload{display:flex; align-items:center; gap:14px;}
+  .logo-preview{width:64px; height:64px; border-radius:10px; object-fit:cover; border:1.3px solid var(--border); background:var(--surface-alt);}
+  .logo-preview-ph{width:64px; height:64px; border-radius:10px; border:1.3px dashed var(--border); display:flex; align-items:center; justify-content:center; color:var(--ink-soft); font-size:11px; text-align:center; background:var(--surface-alt);}
+
+  .pill-filter{display:flex; gap:6px; flex-wrap:wrap;}
+  .pill{padding:6px 12px; border-radius:20px; font-size:12px; font-weight:600; border:1.3px solid var(--border); background:var(--surface); color:var(--ink-soft);}
+  .pill.active{background:var(--ink); color:#fff; border-color:var(--ink);}
+
+  .access-row{display:flex; align-items:center; gap:12px; padding:10px 4px; border-bottom:1px solid var(--border);}
+  .access-row:last-child{border-bottom:none;}
+  .access-dot{width:7px; height:7px; border-radius:50%; background:var(--teal); flex-shrink:0;}
+
+  @media (max-width:840px){
+    .shell{flex-direction:column;}
+    .sidebar{width:100%; flex-direction:row; overflow-x:auto; align-items:center;}
+    .sidebar-brand{border-bottom:none; margin-bottom:0; padding:6px 10px;}
+    .nav-group-label{display:none;}
+    .sidebar-footer{margin-top:0; border-top:none; margin-left:auto;}
+    .main{padding:18px;}
+    .form-grid{grid-template-columns:1fr;}
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ============================================================
+   ESTADO Y CONEXIÓN A SUPABASE
+   ============================================================ */
+
+/* ==================================================================================== */
+const SUPABASE_URL = 'https://rssaboilkscrgztxggoy.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJzc2Fib2lsa3Njcmd6dHhnZ295Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI4NzI0ODUsImV4cCI6MjA5ODQ0ODQ4NX0.CE4rVnq9NlKLahBbrowL3-WnrdOLAbFyAAHn8r9aPSc';
+/* ==================================================================================== */
+
+
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    // persistSession en false: cada recarga de página pide iniciar sesión de nuevo.
+    // Si alojas esta app fuera de este chat (tu propio hosting) y quieres que la
+    // sesión se mantenga entre recargas, cambia esto a "true".
+    persistSession: false,
+    autoRefreshToken: true
+  }
+});
+
+async function emailPorCedula(cedula){
+  const { data, error } = await sb.rpc('email_by_cedula', { p_cedula: cedula.trim() });
+  if(error) return null;
+  return data || null;
+}
+
+function makeTempAuthClient(){
+  // Cliente "desechable" usado únicamente para crear la cuenta de un nuevo
+  // administrador sin afectar la sesión del administrador actualmente conectado.
+  return window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession:false, autoRefreshToken:false }
+  });
+}
+
+let state = {
+  loaded:false,
+  configReady:false,
+  config: { nombre:'', logo:'', admin_exists:false },
+  admins: [],
+  accesos: [],
+  personas: [],
+  articulos: [],
+  transacciones: [],
+  session: null,      // {id, cedula, nombre}
+  view: 'dashboard',
+  loginError:'',
+  loginStep:'cedula',
+  loginCedulaTemp:'',
+  loginEmailTemp:'',
+  loginAdminNombre:'',
+  cedulaInput:'',
+  filters:{ histArticulo:'', histPersona:'', articuloEstado:'todos', articuloBusqueda:'' },
+  modal: null
+};
+
+function uid(prefix){ return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function soySuperadmin(){ return !!(state.session && state.session.rol === 'superadmin'); }
+
+/* ---------- Carga inicial: solo lo público (marca + si ya existe setup) ---------- */
+async function cargarConfigPublica(){
+  const { data, error } = await sb.from('config').select('*').eq('id', true).maybeSingle();
+  if(!error && data) state.config = data;
+  state.configReady = true;
+  state.loaded = true;
+  render();
+}
+
+/* ---------- Carga de todos los datos internos (requiere sesión activa) ---------- */
+async function cargarDatosInternos(){
+  const [adminsRes, personasRes, articulosRes, transaccionesRes, accesosRes] = await Promise.all([
+    sb.from('admins').select('*').order('fecha_registro', {ascending:true}),
+    sb.from('personas').select('*').order('nombre', {ascending:true}),
+    sb.from('articulos').select('*').order('nombre', {ascending:true}),
+    sb.from('transacciones').select('*').order('ts', {ascending:false}),
+    sb.from('accesos').select('*').order('ts', {ascending:false}),
+  ]);
+  state.admins = adminsRes.data || [];
+  state.personas = personasRes.data || [];
+  state.articulos = articulosRes.data || [];
+  state.transacciones = transaccionesRes.data || [];
+  state.accesos = accesosRes.data || [];
+}
+
+
+function fechaHoraActual(){
+  const d = new Date();
+  const fecha = d.toLocaleDateString('es-EC', { year:'numeric', month:'2-digit', day:'2-digit' });
+  const hora = d.toLocaleTimeString('es-EC', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+  return { fecha, hora, ts: d.getTime() };
+}
+
+/* ============================================================
+   RENDER PRINCIPAL
+   ============================================================ */
+function render(){
+  const app = document.getElementById('app');
+  if(!state.loaded){
+    app.innerHTML = `<div class="center-screen"><div class="mono" style="color:var(--ink-soft)">Cargando bodega…</div></div>`;
+    return;
+  }
+  if(!state.config.admin_exists){
+    app.innerHTML = renderSetup();
+  } else if(!state.session){
+    app.innerHTML = renderLogin();
+  } else {
+    app.innerHTML = renderShell();
+  }
+  bindGlobalEvents();
+}
+
+/* ============================================================
+   PANTALLA DE CONFIGURACIÓN INICIAL (BOOTSTRAP)
+   ============================================================ */
+function renderSetup(){
+  return `
+  <div class="center-screen">
+    <div class="catalog-card">
+      <div class="catalog-hole"></div>
+      <div class="eyebrow">Configuración inicial</div>
+      <h2 style="font-size:20px; margin-bottom:6px;">Bienvenido a tu sistema de bodega</h2>
+      <p style="font-size:12.8px; color:var(--ink-soft); margin-bottom:22px; line-height:1.5;">
+        Antes de comenzar, registra el nombre de tu negocio o institución y crea el primer administrador (custodio) del sistema. Esta primera cuenta será automáticamente <strong>superadministradora</strong>: la única que podrá agregar, editar o quitar a otros administradores.
+      </p>
+      <form id="form-setup">
+        <div class="form-field" style="margin-bottom:14px;">
+          <label>Nombre del negocio o institución</label>
+          <input type="text" id="setup-nombre" placeholder="Ej. Bodega Central IE San José" required>
+        </div>
+        <div class="form-field" style="margin-bottom:14px;">
+          <label>Logo (opcional)</label>
+          <div class="avatar-logo-upload">
+            <div id="setup-logo-preview" class="logo-preview-ph">Sin logo</div>
+            <input type="file" id="setup-logo-file" accept="image/*">
+          </div>
+        </div>
+        <div style="height:1px;background:var(--border);margin:18px 0;"></div>
+        <div class="form-field" style="margin-bottom:14px;">
+          <label>Nombre completo del primer administrador</label>
+          <input type="text" id="setup-admin-nombre" placeholder="Ej. María Fernández" required>
+        </div>
+        <div class="form-field" style="margin-bottom:14px;">
+          <label>Cédula del administrador</label>
+          <input type="text" id="setup-admin-cedula" class="mono" placeholder="0000000000" required>
+        </div>
+        <div class="form-field" style="margin-bottom:14px;">
+          <label>Correo electrónico del administrador</label>
+          <input type="email" id="setup-admin-correo" placeholder="tucorreo@ejemplo.com" required>
+          <div class="hint" style="margin-top:6px; margin-bottom:0;">Se usa solo para que el sistema de autenticación identifique la cuenta; no se te pedirá al iniciar sesión, solo la cédula y el PIN.</div>
+        </div>
+        <div class="form-field" style="margin-bottom:6px;">
+          <label>Crea un PIN de acceso (mínimo 6 dígitos)</label>
+          <input type="password" inputmode="numeric" id="setup-admin-pin" class="mono" placeholder="••••••" minlength="6" maxlength="10" required>
+        </div>
+        <div class="hint" style="margin-top:0; margin-bottom:14px;">Tu PIN lo gestiona de forma segura Supabase Authentication (el mismo sistema de autenticación que usan miles de aplicaciones reales); nunca se guarda en nuestras propias tablas. Se pedirá cédula + PIN cada vez que un administrador ingrese al sistema.</div>
+        <div class="form-actions" style="justify-content:stretch;">
+          <button type="submit" class="btn btn-primary btn-block">Crear sistema</button>
+        </div>
+        <div id="setup-error"></div>
+      </form>
+    </div>
+  </div>`;
+}
+
+/* ============================================================
+   LOGIN (SOLO CÉDULA)
+   ============================================================ */
+function renderLogin(){
+  const cfg = state.config;
+  return `
+  <div class="center-screen">
+    <div class="catalog-card">
+      <div class="catalog-hole"></div>
+      <div class="brand-row">
+        ${cfg.logo ? `<img class="brand-logo" src="${cfg.logo}">` : `<div class="brand-logo-placeholder">${(cfg.nombre||'B').slice(0,1).toUpperCase()}</div>`}
+        <div>
+          <div class="brand-name">${escapeHtml(cfg.nombre || 'Mi Bodega')}</div>
+          <div class="brand-sub">Sistema de préstamos</div>
+        </div>
+      </div>
+      ${state.loginStep === 'pin' ? `
+      <div class="eyebrow">Paso 2 de 2</div>
+      <h2 style="font-size:19px; margin-bottom:4px;">Ingresa tu PIN</h2>
+      <div style="font-size:12.5px; color:var(--ink-soft); margin-bottom:18px;">Ingresa el PIN asociado a la cédula ${escapeHtml(state.loginCedulaTemp||'')}.</div>
+      <form id="form-login-pin">
+        <label class="field-label">PIN</label>
+        <input type="password" inputmode="numeric" class="cedula-input" id="login-pin" placeholder="••••••" maxlength="10" autofocus>
+        <div class="form-actions" style="justify-content:stretch; margin-top:16px; flex-direction:column; gap:8px;">
+          <button type="submit" class="btn btn-primary btn-block">Ingresar</button>
+          <button type="button" class="btn btn-ghost btn-block" id="btn-volver-cedula">← Usar otra cédula</button>
+        </div>
+        ${state.loginError ? `<div class="err-msg">${state.loginError}</div>` : ''}
+      </form>
+      ` : `
+      <div class="eyebrow">Ingreso de custodio</div>
+      <h2 style="font-size:19px; margin-bottom:18px;">Identifícate con tu cédula</h2>
+      <form id="form-login">
+        <label class="field-label">Número de cédula</label>
+        <input type="text" inputmode="numeric" class="cedula-input" id="login-cedula" placeholder="••••••••••" maxlength="15" autofocus>
+        <div class="form-actions" style="justify-content:stretch; margin-top:16px;">
+          <button type="submit" class="btn btn-primary btn-block">Continuar</button>
+        </div>
+        ${state.loginError ? `<div class="err-msg">${state.loginError}</div>` : ''}
+      </form>
+      `}
+      <div class="hint">Tu ingreso quedará registrado con fecha y hora. Serás el custodio responsable de los artículos que gestiones durante esta sesión.</div>
+    </div>
+  </div>`;
+}
+
+/* ============================================================
+   SHELL PRINCIPAL (SIDEBAR + CONTENIDO)
+   ============================================================ */
+const NAV = [
+  { group:'General', items:[
+    {id:'dashboard', label:'Panel general', icon:'◆'},
+  ]},
+  { group:'Operación', items:[
+    {id:'prestamos', label:'Prestar artículo', icon:'↦'},
+    {id:'devoluciones', label:'Registrar devolución', icon:'↤'},
+    {id:'historial', label:'Historial', icon:'≡'},
+  ]},
+  { group:'Bases de datos', items:[
+    {id:'articulos', label:'Artículos', icon:'▣'},
+    {id:'personas', label:'Personas', icon:'☺'},
+  ]},
+  { group:'Administración', items:[
+    {id:'administradores', label:'Administradores', icon:'★'},
+    {id:'accesos', label:'Registro de accesos', icon:'⏱'},
+    {id:'configuracion', label:'Configuración', icon:'⚙'},
+  ]}
+];
+
+function renderShell(){
+  const cfg = state.config;
+  return `
+  <div class="shell">
+    <div class="sidebar">
+      <div class="sidebar-brand">
+        ${cfg.logo ? `<img class="sidebar-logo" src="${cfg.logo}">` : `<div class="sidebar-logo-ph">${(cfg.nombre||'B').slice(0,1).toUpperCase()}</div>`}
+        <div>
+          <div class="sidebar-name">${escapeHtml(cfg.nombre || 'Mi Bodega')}</div>
+          <div class="sidebar-sub">Bodega digital</div>
+        </div>
+      </div>
+      ${NAV.map(g => `
+        <div class="nav-group-label">${g.group}</div>
+        ${g.items.map(it => `
+          <div class="nav-item ${state.view===it.id?'active':''}" data-nav="${it.id}">
+            <span class="nav-icon">${it.icon}</span> ${it.label}
+          </div>`).join('')}
+      `).join('')}
+      <div class="sidebar-footer">
+        <div class="session-chip">
+          <div class="session-dot"></div>
+          <div>
+            <div class="session-name">${escapeHtml(state.session.nombre)}</div>
+            <div class="session-role mono">${escapeHtml(state.session.cedula)}</div>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-block btn-sm" id="btn-cambiar-pin" style="margin-bottom:6px;">Cambiar mi PIN</button>
+        <button class="btn btn-ghost btn-block btn-sm" id="btn-logout">Cerrar sesión</button>
+      </div>
+    </div>
+    <div class="main">
+      ${renderView()}
+    </div>
+  </div>
+  ${state.modal ? renderModal() : ''}
+  `;
+}
+
+function renderView(){
+  switch(state.view){
+    case 'dashboard': return renderDashboard();
+    case 'prestamos': return renderPrestamo();
+    case 'devoluciones': return renderDevolucion();
+    case 'historial': return renderHistorial();
+    case 'articulos': return renderArticulos();
+    case 'personas': return renderPersonas();
+    case 'administradores': return renderAdministradores();
+    case 'accesos': return renderAccesos();
+    case 'configuracion': return renderConfiguracion();
+    default: return renderDashboard();
+  }
+}
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+function renderDashboard(){
+  const total = state.articulos.length;
+  const disponibles = state.articulos.filter(a=>a.estado==='Disponible').length;
+  const prestados = state.articulos.filter(a=>a.estado==='Prestado').length;
+  const mantenimiento = state.articulos.filter(a=>a.estado==='Mantenimiento').length;
+  const baja = state.articulos.filter(a=>a.estado==='Baja').length;
+  const recientes = [...state.transacciones].sort((a,b)=>b.ts-a.ts).slice(0,6);
+
+  return `
+  <div class="topbar">
+    <div>
+      <h1>Panel general</h1>
+      <div class="topbar-sub">Resumen del estado actual de la bodega</div>
+    </div>
+  </div>
+  <div class="cards-row">
+    <div class="stat-tag"><div class="stat-num">${total}</div><div class="stat-label">Artículos totales</div></div>
+    <div class="stat-tag"><div class="stat-num" style="color:var(--teal)">${disponibles}</div><div class="stat-label">Disponibles</div></div>
+    <div class="stat-tag"><div class="stat-num" style="color:var(--accent-dark)">${prestados}</div><div class="stat-label">Prestados</div></div>
+    <div class="stat-tag"><div class="stat-num" style="color:var(--amber)">${mantenimiento}</div><div class="stat-label">En mantenimiento</div></div>
+    <div class="stat-tag"><div class="stat-num" style="color:var(--danger)">${baja}</div><div class="stat-label">Dados de baja</div></div>
+    <div class="stat-tag"><div class="stat-num">${state.personas.length}</div><div class="stat-label">Personas registradas</div></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h3>Últimos movimientos</h3>
+      <button class="btn btn-ghost btn-sm" data-nav="historial">Ver historial completo</button>
+    </div>
+    ${recientes.length===0 ? emptyState('◆','Aún no hay préstamos ni devoluciones registrados.') : `
+    <table>
+      <thead><tr><th>Tipo</th><th>Artículo</th><th>Persona</th><th>Custodio</th><th>Fecha</th><th>Condición</th></tr></thead>
+      <tbody>
+        ${recientes.map(t=>`
+          <tr>
+            <td><span class="badge ${t.tipo==='Préstamo'?'b-prestamo':'b-devolucion'}">${t.tipo}</span></td>
+            <td>${escapeHtml(t.articulo_nombre)}</td>
+            <td>${escapeHtml(t.persona_nombre)}</td>
+            <td>${escapeHtml(t.custodio_nombre)}</td>
+            <td class="cell-mono">${t.fecha} ${t.hora}</td>
+            <td>${condicionBadge(t.condicion)}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`}
+  </div>
+  `;
+}
+
+function emptyState(icon, text, actionHtml){
+  return `<div class="empty-state"><div class="big-icon">${icon}</div><div>${text}</div>${actionHtml||''}</div>`;
+}
+
+function estadoBadge(estado){
+  const map = { 'Disponible':'b-disponible','Prestado':'b-prestado','Mantenimiento':'b-mantenimiento','Baja':'b-baja' };
+  return `<span class="badge ${map[estado]||''}">${estado}</span>`;
+}
+function condicionBadge(cond){
+  if(!cond) return '<span style="color:var(--ink-soft); font-size:12px;">—</span>';
+  const map = { 'Excelente':'b-cond-excelente','Bueno':'b-cond-bueno','Malo':'b-cond-malo','Dañado':'b-cond-dañado' };
+  return `<span class="badge ${map[cond]||''}">${cond}</span>`;
+}
+
+/* ============================================================
+   ARTÍCULOS
+   ============================================================ */
+function renderArticulos(){
+  const f = state.filters;
+  let lista = state.articulos.filter(a=>{
+    const matchEstado = f.articuloEstado==='todos' || a.estado===f.articuloEstado;
+    const q = (f.articuloBusqueda||'').toLowerCase();
+    const matchQ = !q || [a.nombre,a.marca,a.modelo,a.serie].join(' ').toLowerCase().includes(q);
+    return matchEstado && matchQ;
+  }).sort((a,b)=> a.nombre.localeCompare(b.nombre));
+
+  const estados = ['todos','Disponible','Prestado','Mantenimiento','Baja'];
+
+  return `
+  <div class="topbar">
+    <div><h1>Base de artículos</h1><div class="topbar-sub">${state.articulos.length} artículo(s) registrados</div></div>
+    <button class="btn btn-primary" id="btn-nuevo-articulo">+ Nuevo artículo</button>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <div class="pill-filter">
+        ${estados.map(e=>`<div class="pill ${f.articuloEstado===e?'active':''}" data-estado-filtro="${e}">${e==='todos'?'Todos':e}</div>`).join('')}
+      </div>
+      <input class="search-input" id="buscar-articulo" placeholder="Buscar por nombre, marca, modelo o serie…" value="${escapeHtml(f.articuloBusqueda)}">
+    </div>
+    ${lista.length===0 ? emptyState('▣','No se encontraron artículos con estos filtros.') : `
+    <table>
+      <thead><tr><th>Artículo</th><th>Marca</th><th>Modelo</th><th>N° Serie</th><th>Ingreso</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        ${lista.map(a=>`
+          <tr>
+            <td><strong>${escapeHtml(a.nombre)}</strong></td>
+            <td>${escapeHtml(a.marca||'—')}</td>
+            <td>${escapeHtml(a.modelo||'—')}</td>
+            <td class="cell-mono">${escapeHtml(a.serie||'—')}</td>
+            <td class="cell-mono">${a.fecha_ingreso||'—'}</td>
+            <td>${estadoBadge(a.estado)}</td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-ghost btn-sm" data-imprimir-articulo="${a.id}">Imprimir</button>
+              <button class="btn btn-ghost btn-sm" data-editar-articulo="${a.id}">Editar</button>
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`}
+  </div>
+  `;
+}
+
+function articuloForm(articulo){
+  const a = articulo || { nombre:'',marca:'',modelo:'',serie:'',fecha_ingreso:new Date().toISOString().slice(0,10), estado:'Disponible' };
+  return `
+  <form id="form-articulo">
+    <input type="hidden" id="art-id" value="${a.id||''}">
+    <div class="form-grid">
+      <div class="form-field full"><label>Nombre del artículo</label><input type="text" id="art-nombre" value="${escapeHtml(a.nombre)}" required></div>
+      <div class="form-field"><label>Marca</label><input type="text" id="art-marca" value="${escapeHtml(a.marca)}"></div>
+      <div class="form-field"><label>Modelo</label><input type="text" id="art-modelo" value="${escapeHtml(a.modelo)}"></div>
+      <div class="form-field"><label>Número de serie</label><input type="text" id="art-serie" class="mono" value="${escapeHtml(a.serie)}"></div>
+      <div class="form-field"><label>Fecha de ingreso</label><input type="date" id="art-fecha" value="${a.fecha_ingreso}"></div>
+      <div class="form-field full"><label>Disponibilidad</label>
+        <select id="art-estado">
+          ${['Disponible','Prestado','Mantenimiento','Baja'].map(e=>`<option value="${e}" ${a.estado===e?'selected':''}>${e}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="form-actions">
+      ${a.id ? `<button type="button" class="btn btn-danger btn-sm" id="btn-eliminar-articulo" style="margin-right:auto;">Eliminar</button>`:''}
+      <button type="button" class="btn btn-ghost" id="btn-cancelar-modal">Cancelar</button>
+      <button type="submit" class="btn btn-primary">${a.id?'Guardar cambios':'Registrar artículo'}</button>
+    </div>
+  </form>`;
+}
+
+/* ============================================================
+   PERSONAS
+   ============================================================ */
+function renderPersonas(){
+  const q = (state.filters.personaBusqueda||'').toLowerCase();
+  let lista = state.personas.filter(p=> !q || [p.nombre,p.documento,p.area].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>a.nombre.localeCompare(b.nombre));
+
+  return `
+  <div class="topbar">
+    <div><h1>Base de personas</h1><div class="topbar-sub">${state.personas.length} persona(s) registradas</div></div>
+    <button class="btn btn-primary" id="btn-nueva-persona">+ Nueva persona</button>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <div></div>
+      <input class="search-input" id="buscar-persona" placeholder="Buscar por nombre, documento o área…" value="${escapeHtml(state.filters.personaBusqueda||'')}">
+    </div>
+    ${lista.length===0 ? emptyState('☺','No hay personas registradas todavía.') : `
+    <table>
+      <thead><tr><th>Nombre</th><th>Documento</th><th>Teléfono</th><th>Área / Referencia</th><th></th></tr></thead>
+      <tbody>
+        ${lista.map(p=>`
+          <tr>
+            <td><strong>${escapeHtml(p.nombre)}</strong></td>
+            <td class="cell-mono">${escapeHtml(p.documento||'—')}</td>
+            <td class="cell-mono">${escapeHtml(p.telefono||'—')}</td>
+            <td>${escapeHtml(p.area||'—')}</td>
+            <td><button class="btn btn-ghost btn-sm" data-editar-persona="${p.id}">Editar</button></td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`}
+  </div>
+  `;
+}
+
+function personaForm(persona){
+  const p = persona || { nombre:'',documento:'',telefono:'',area:'' };
+  return `
+  <form id="form-persona">
+    <input type="hidden" id="per-id" value="${p.id||''}">
+    <div class="form-grid">
+      <div class="form-field full"><label>Nombre completo</label><input type="text" id="per-nombre" value="${escapeHtml(p.nombre)}" required></div>
+      <div class="form-field"><label>Documento / Cédula</label><input type="text" id="per-documento" class="mono" value="${escapeHtml(p.documento)}"></div>
+      <div class="form-field"><label>Teléfono</label><input type="text" id="per-telefono" class="mono" value="${escapeHtml(p.telefono)}"></div>
+      <div class="form-field full"><label>Área / Referencia</label><input type="text" id="per-area" value="${escapeHtml(p.area)}" placeholder="Ej. Departamento, curso, empresa…"></div>
+    </div>
+    <div class="form-actions">
+      ${p.id ? `<button type="button" class="btn btn-danger btn-sm" id="btn-eliminar-persona" style="margin-right:auto;">Eliminar</button>`:''}
+      <button type="button" class="btn btn-ghost" id="btn-cancelar-modal">Cancelar</button>
+      <button type="submit" class="btn btn-primary">${p.id?'Guardar cambios':'Registrar persona'}</button>
+    </div>
+  </form>`;
+}
+
+/* ============================================================
+   PRÉSTAMOS
+   ============================================================ */
+function renderPrestamo(){
+  const disponibles = state.articulos.filter(a=>a.estado==='Disponible').sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  return `
+  <div class="topbar"><div><h1>Prestar artículo</h1><div class="topbar-sub">Registra la entrega de un artículo disponible</div></div></div>
+  <div class="panel" style="max-width:640px;">
+    ${disponibles.length===0 ? emptyState('↦','No hay artículos disponibles para préstamo en este momento.') : `
+    <form id="form-prestamo">
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>Artículo a prestar</label>
+          <select id="pr-articulo" required>
+            <option value="">Selecciona un artículo…</option>
+            ${disponibles.map(a=>`<option value="${a.id}">${escapeHtml(a.nombre)} — ${escapeHtml(a.marca||'')} ${escapeHtml(a.serie? '· S/N '+a.serie:'')}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-field full">
+          <label>Persona a quien se presta</label>
+          <select id="pr-persona-select">
+            <option value="">Selecciona una persona registrada…</option>
+            ${state.personas.sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(p=>`<option value="${p.id}">${escapeHtml(p.nombre)}${p.documento? ' · '+p.documento:''}</option>`).join('')}
+            <option value="__nueva__">+ Registrar nueva persona…</option>
+          </select>
+        </div>
+        <div class="form-field full" id="pr-nueva-persona-wrap" style="display:none;">
+          <label>Nombre de la nueva persona</label>
+          <input type="text" id="pr-persona-nombre-nueva" placeholder="Nombre completo">
+        </div>
+        <div class="form-field"><label>Custodio responsable</label><input type="text" value="${escapeHtml(state.session.nombre)}" disabled></div>
+        <div class="form-field"><label>Fecha y hora</label><input type="text" value="${fechaHoraActual().fecha} · ${fechaHoraActual().hora}" disabled></div>
+        <div class="form-field"><label>Condición al entregar</label>
+          <select id="pr-condicion">
+            <option>Excelente</option><option>Bueno</option><option>Malo</option><option>Dañado</option>
+          </select>
+        </div>
+        <div class="form-field full"><label>Observaciones</label><textarea id="pr-observaciones" placeholder="Detalles adicionales del préstamo…"></textarea></div>
+      </div>
+      <div class="form-actions"><button type="submit" class="btn btn-primary">Confirmar préstamo</button></div>
+    </form>`}
+  </div>
+  `;
+}
+
+/* ============================================================
+   DEVOLUCIONES
+   ============================================================ */
+function renderDevolucion(){
+  const prestados = state.articulos.filter(a=>a.estado==='Prestado').sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  return `
+  <div class="topbar"><div><h1>Registrar devolución</h1><div class="topbar-sub">Recibe un artículo previamente prestado</div></div></div>
+  <div class="panel" style="max-width:640px;">
+    ${prestados.length===0 ? emptyState('↤','No hay artículos prestados pendientes de devolución.') : `
+    <form id="form-devolucion">
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>Artículo a devolver</label>
+          <select id="dv-articulo" required>
+            <option value="">Selecciona un artículo prestado…</option>
+            ${prestados.map(a=>`<option value="${a.id}" data-prestado-a="${escapeHtml(a.prestado_a||'')}">${escapeHtml(a.nombre)} ${a.prestado_a? '— en poder de '+escapeHtml(a.prestado_a):''}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-field full"><label>Persona que devuelve</label><input type="text" id="dv-persona-nombre" placeholder="Nombre de quien devuelve"></div>
+        <div class="form-field"><label>Custodio que recibe</label><input type="text" value="${escapeHtml(state.session.nombre)}" disabled></div>
+        <div class="form-field"><label>Fecha y hora</label><input type="text" value="${fechaHoraActual().fecha} · ${fechaHoraActual().hora}" disabled></div>
+        <div class="form-field"><label>Condición al recibir</label>
+          <select id="dv-condicion">
+            <option>Excelente</option><option>Bueno</option><option>Malo</option><option>Dañado</option>
+          </select>
+        </div>
+        <div class="form-field"><label>Nuevo estado del artículo</label>
+          <select id="dv-nuevo-estado">
+            <option value="Disponible">Disponible</option>
+            <option value="Mantenimiento">Enviar a mantenimiento</option>
+            <option value="Baja">Dar de baja</option>
+          </select>
+        </div>
+        <div class="form-field full"><label>Observaciones</label><textarea id="dv-observaciones" placeholder="Detalles del estado en que se recibió…"></textarea></div>
+      </div>
+      <div class="form-actions"><button type="submit" class="btn btn-teal">Confirmar devolución</button></div>
+    </form>`}
+  </div>
+  `;
+}
+
+/* ============================================================
+   HISTORIAL
+   ============================================================ */
+function renderHistorial(){
+  const f = state.filters;
+  let lista = [...state.transacciones].sort((a,b)=>b.ts-a.ts);
+  if(f.histArticulo) lista = lista.filter(t=>t.articulo_id===f.histArticulo);
+  if(f.histPersona) lista = lista.filter(t=>t.persona_nombre.toLowerCase().includes(f.histPersona.toLowerCase()));
+
+  return `
+  <div class="topbar"><div><h1>Historial de transacciones</h1><div class="topbar-sub">${lista.length} registro(s) encontrados</div></div></div>
+  <div class="panel">
+    <div class="panel-head">
+      <div class="toolbar">
+        <select class="select-input" id="filtro-hist-articulo">
+          <option value="">Todos los artículos</option>
+          ${state.articulos.sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(a=>`<option value="${a.id}" ${f.histArticulo===a.id?'selected':''}>${escapeHtml(a.nombre)}</option>`).join('')}
+        </select>
+        <input class="text-input" id="filtro-hist-persona" placeholder="Buscar por persona…" value="${escapeHtml(f.histPersona)}">
+        ${(f.histArticulo || f.histPersona) ? `<button class="btn btn-ghost btn-sm" id="btn-limpiar-filtros-hist">Limpiar filtros</button>` : ''}
+      </div>
+    </div>
+    ${lista.length===0 ? emptyState('≡','No se encontraron transacciones con estos filtros.') : `
+    <table>
+      <thead><tr><th>Tipo</th><th>Artículo</th><th>Persona</th><th>Custodio</th><th>Fecha</th><th>Hora</th><th>Condición</th><th>Observaciones</th></tr></thead>
+      <tbody>
+        ${lista.map(t=>`
+          <tr>
+            <td><span class="badge ${t.tipo==='Préstamo'?'b-prestamo':'b-devolucion'}">${t.tipo}</span></td>
+            <td>${escapeHtml(t.articulo_nombre)}</td>
+            <td>${escapeHtml(t.persona_nombre)}</td>
+            <td>${escapeHtml(t.custodio_nombre)}</td>
+            <td class="cell-mono">${t.fecha}</td>
+            <td class="cell-mono">${t.hora}</td>
+            <td>${condicionBadge(t.condicion)}</td>
+            <td style="max-width:220px; font-size:12.3px; color:var(--ink-soft);">${escapeHtml(t.observaciones||'—')}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`}
+  </div>
+  `;
+}
+
+/* ============================================================
+   ADMINISTRADORES
+   ============================================================ */
+function renderAdministradores(){
+  const soyS = soySuperadmin();
+  const totalSuperadmins = state.admins.filter(a=>a.rol==='superadmin').length;
+  return `
+  <div class="topbar">
+    <div><h1>Administradores del sistema</h1><div class="topbar-sub">Custodios autorizados para operar la bodega</div></div>
+    ${soyS ? `<button class="btn btn-primary" id="btn-nuevo-admin">+ Nuevo administrador</button>` : ''}
+  </div>
+  <div class="panel">
+    <table>
+      <thead><tr><th>Nombre</th><th>Cédula</th><th>Registrado</th><th></th></tr></thead>
+      <tbody>
+        ${state.admins.map(a=>`
+          <tr>
+            <td><strong>${escapeHtml(a.nombre)}</strong>
+              ${a.rol==='superadmin' ? '<span class="badge b-cond-excelente" style="margin-left:6px;">Superadmin</span>' : ''}
+              ${a.id===state.session.id?'<span class="badge b-disponible" style="margin-left:6px;">Tú</span>':''}
+            </td>
+            <td class="cell-mono">${escapeHtml(a.cedula)}</td>
+            <td class="cell-mono">${a.fecha_registro ? new Date(a.fecha_registro).toLocaleDateString('es-EC') : '—'}</td>
+            <td>
+              ${soyS ? `<button class="btn btn-ghost btn-sm" data-editar-admin="${a.id}">Editar</button>` : `<span style="font-size:11.5px; color:var(--ink-soft);">Solo el superadmin puede editar</span>`}
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>
+  <div class="hint" style="max-width:560px;">Por seguridad, cada administrador solo puede cambiar su propio PIN (botón "Cambiar mi PIN" en la barra lateral). Si alguien olvida su PIN, puedes restablecerlo desde el panel de tu proyecto en Supabase → Authentication → Users. Solo el superadministrador puede agregar, editar o quitar administradores.</div>
+  `;
+}
+
+function adminForm(admin){
+  const a = admin || { nombre:'', cedula:'', rol:'admin' };
+  const esUnoMismo = a.id === state.session.id;
+  const totalSuperadmins = state.admins.filter(x=>x.rol==='superadmin').length;
+  const esUnicoSuperadmin = a.rol==='superadmin' && totalSuperadmins<=1;
+  return `
+  <form id="form-admin">
+    <input type="hidden" id="adm-id-original" value="${a.id||''}">
+    <div class="form-grid">
+      <div class="form-field full"><label>Nombre completo</label><input type="text" id="adm-nombre" value="${escapeHtml(a.nombre)}" required></div>
+      <div class="form-field full">
+        <label>Cédula ${a.id ? '(no editable, es su identificador de acceso)' : ''}</label>
+        <input type="text" id="adm-cedula" class="mono" value="${escapeHtml(a.cedula)}" ${a.id?'disabled':''} required>
+      </div>
+      ${!a.id ? `
+      <div class="form-field full">
+        <label>Correo electrónico</label>
+        <input type="email" id="adm-correo" placeholder="correo@ejemplo.com" required>
+        <div class="hint" style="margin-top:6px; margin-bottom:0;">Solo para el sistema de autenticación; para ingresar seguirá usando cédula + PIN.</div>
+      </div>
+      <div class="form-field full">
+        <label>PIN de acceso (mínimo 6 dígitos)</label>
+        <input type="password" inputmode="numeric" id="adm-pin" class="mono" placeholder="••••••" minlength="6" maxlength="10" required>
+      </div>
+      <div class="form-field full">
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600;">
+          <input type="checkbox" id="adm-es-superadmin" style="width:auto;"> Hacer superadministrador (puede gestionar otros administradores)
+        </label>
+      </div>` : `
+      <div class="form-field full">
+        <label style="display:flex; align-items:center; gap:8px; font-weight:600;">
+          <input type="checkbox" id="adm-es-superadmin" style="width:auto;" ${a.rol==='superadmin'?'checked':''} ${esUnicoSuperadmin?'disabled':''}> Superadministrador (puede gestionar otros administradores)
+        </label>
+        ${esUnicoSuperadmin ? `<div class="hint" style="margin-top:6px; margin-bottom:0;">Es el único superadministrador; no se puede quitar ese rol hasta que exista otro.</div>` : ''}
+      </div>
+      <div class="form-field full"><div class="hint" style="margin-top:0;">${esUnoMismo ? 'Usa el botón "Cambiar mi PIN" en la barra lateral para actualizar tu propio PIN.' : 'Solo esta persona puede cambiar su propio PIN, iniciando sesión y usando "Cambiar mi PIN".'}</div></div>
+      `}
+    </div>
+    <div class="form-actions">
+      ${a.id ? `<button type="button" class="btn btn-danger btn-sm" id="btn-eliminar-admin" style="margin-right:auto;" ${(state.admins.length<=1 || esUnicoSuperadmin)?'disabled title="No se puede quitar: es necesario mantener al menos un administrador y un superadministrador"':''}>Quitar del sistema</button>`:''}
+      <button type="button" class="btn btn-ghost" id="btn-cancelar-modal">Cancelar</button>
+      <button type="submit" class="btn btn-primary">${a.id?'Guardar cambios':'Crear administrador'}</button>
+    </div>
+  </form>`;
+}
+
+/* ============================================================
+   REGISTRO DE ACCESOS
+   ============================================================ */
+function renderAccesos(){
+  const lista = [...state.accesos].sort((a,b)=>b.ts-a.ts);
+  return `
+  <div class="topbar"><div><h1>Registro de accesos</h1><div class="topbar-sub">Historial de ingresos de administradores al sistema</div></div></div>
+  <div class="panel">
+    ${lista.length===0 ? emptyState('⏱','Aún no hay ingresos registrados.') : lista.map(a=>`
+      <div class="access-row">
+        <div class="access-dot"></div>
+        <div style="flex:1;"><strong>${escapeHtml(a.nombre)}</strong> <span class="cell-mono" style="color:var(--ink-soft);">· ${escapeHtml(a.cedula)}</span></div>
+        <div class="cell-mono" style="color:var(--ink-soft);">${a.fecha} — ${a.hora}</div>
+      </div>
+    `).join('')}
+  </div>
+  `;
+}
+
+/* ============================================================
+   CONFIGURACIÓN
+   ============================================================ */
+function renderConfiguracion(){
+  const cfg = state.config;
+  return `
+  <div class="topbar"><div><h1>Configuración</h1><div class="topbar-sub">Identidad del negocio o institución</div></div></div>
+  <div class="panel" style="max-width:560px;">
+    <form id="form-config">
+      <div class="form-field" style="margin-bottom:16px;">
+        <label>Nombre del negocio o institución</label>
+        <input type="text" id="cfg-nombre" value="${escapeHtml(cfg.nombre)}" required>
+      </div>
+      <div class="form-field">
+        <label>Logo</label>
+        <div class="avatar-logo-upload">
+          ${cfg.logo ? `<img class="logo-preview" src="${cfg.logo}" id="cfg-logo-preview">` : `<div class="logo-preview-ph" id="cfg-logo-preview">Sin logo</div>`}
+          <div>
+            <input type="file" id="cfg-logo-file" accept="image/*">
+            ${cfg.logo ? `<div><button type="button" class="btn btn-ghost btn-sm" id="btn-quitar-logo" style="margin-top:8px;">Quitar logo</button></div>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="form-actions"><button type="submit" class="btn btn-primary">Guardar configuración</button></div>
+      <div id="config-ok"></div>
+    </form>
+  </div>
+  `;
+}
+
+/* ============================================================
+   MODAL
+   ============================================================ */
+function renderModal(){
+  const m = state.modal;
+  let title='', sub='', body='';
+  if(m.type==='articulo'){ title = m.data?'Editar artículo':'Nuevo artículo'; sub='Completa la información del artículo de bodega'; body = articuloForm(m.data); }
+  if(m.type==='persona'){ title = m.data?'Editar persona':'Nueva persona'; sub='Datos de la persona registrada'; body = personaForm(m.data); }
+  if(m.type==='admin'){ title = m.data?'Editar administrador':'Nuevo administrador'; sub='Custodios autorizados a ingresar al sistema'; body = adminForm(m.data); }
+  if(m.type==='cambiarPin'){ title = 'Cambiar mi PIN'; sub='Se aplica solo a tu propia cuenta'; body = cambiarPinForm(); }
+  if(m.type==='comprobante'){ title = `${m.data.tipo} registrado(a)`; sub='Puedes imprimir el comprobante para firma física.'; body = comprobanteResumen(m.data); }
+  return `
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal-box">
+      <button class="close-x" id="btn-cerrar-modal">✕</button>
+      <div class="modal-title">${title}</div>
+      <div class="modal-sub">${sub}</div>
+      ${body}
+    </div>
+  </div>`;
+}
+
+function cambiarPinForm(){
+  return `
+  <form id="form-cambiar-pin">
+    <div class="form-field" style="margin-bottom:14px;">
+      <label>Nuevo PIN (mínimo 6 dígitos)</label>
+      <input type="password" inputmode="numeric" id="nuevo-pin" class="mono" placeholder="••••••" minlength="6" maxlength="10" required>
+    </div>
+    <div class="form-field">
+      <label>Confirma el nuevo PIN</label>
+      <input type="password" inputmode="numeric" id="nuevo-pin-confirmar" class="mono" placeholder="••••••" minlength="6" maxlength="10" required>
+    </div>
+    <div id="cambiar-pin-error"></div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-ghost" id="btn-cancelar-modal">Cancelar</button>
+      <button type="submit" class="btn btn-primary">Guardar nuevo PIN</button>
+    </div>
+  </form>`;
+}
+
+function comprobanteResumen(c){
+  return `
+  <table style="width:100%; border-collapse:collapse; margin-bottom:18px;">
+    <tr><td style="padding:6px 4px; color:var(--ink-soft); font-size:12.5px; width:38%;">Artículo</td><td style="padding:6px 4px; font-size:13px;"><strong>${escapeHtml(c.articulo.nombre)}</strong>${c.articulo.marca?' · '+escapeHtml(c.articulo.marca):''}${c.articulo.modelo?' '+escapeHtml(c.articulo.modelo):''}</td></tr>
+    <tr><td style="padding:6px 4px; color:var(--ink-soft); font-size:12.5px;">Estado del artículo</td><td style="padding:6px 4px; font-size:13px;">${escapeHtml(c.articulo.estado)}</td></tr>
+    <tr><td style="padding:6px 4px; color:var(--ink-soft); font-size:12.5px;">${c.tipo==='Préstamo'?'Prestado a':'Devuelto por'}</td><td style="padding:6px 4px; font-size:13px;">${escapeHtml(c.persona_nombre)}</td></tr>
+    <tr><td style="padding:6px 4px; color:var(--ink-soft); font-size:12.5px;">Custodio</td><td style="padding:6px 4px; font-size:13px;">${escapeHtml(c.custodio_nombre)}</td></tr>
+    <tr><td style="padding:6px 4px; color:var(--ink-soft); font-size:12.5px;">Fecha</td><td style="padding:6px 4px; font-size:13px;">${escapeHtml(c.fecha)} · ${escapeHtml(c.hora)}</td></tr>
+  </table>
+  <div class="form-actions">
+    <button type="button" class="btn btn-ghost" id="btn-cerrar-comprobante">Listo</button>
+    <button type="button" class="btn btn-primary" id="btn-imprimir-comprobante">Imprimir comprobante</button>
+  </div>`;
+}
+
+/* ============================================================
+   IMPRESIÓN
+   ============================================================ */
+function abrirVentanaImpresion(tituloVentana, htmlCuerpo){
+  const w = window.open('', '_blank', 'width=760,height=860');
+  if(!w){ alert('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes para este sitio.'); return; }
+  const doc = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${escapeHtml(tituloVentana)}</title>
+  <style>
+    body{font-family:Arial, Helvetica, sans-serif; color:#20281F; padding:32px; max-width:640px; margin:0 auto;}
+    h1{font-size:18px; margin:0 0 2px;}
+    .sub{font-size:12px; color:#5B6252; margin-bottom:22px;}
+    table{width:100%; border-collapse:collapse; margin-bottom:28px;}
+    td{padding:8px 8px; border-bottom:1px solid #DCD2B7; font-size:13px; vertical-align:top;}
+    td:first-child{color:#5B6252; width:40%;}
+    .firma-row{display:flex; gap:40px; margin-top:56px;}
+    .firma{flex:1; text-align:center; font-size:12px; color:#5B6252;}
+    .firma .linea{border-top:1px solid #20281F; margin-bottom:6px; padding-top:40px;}
+    @media print{ body{padding:0;} }
+  </style></head><body>${htmlCuerpo}</body></html>`;
+  w.document.open();
+  w.document.write(doc);
+  w.document.close();
+  w.focus();
+  setTimeout(()=>{ try{ w.print(); }catch(e){} }, 300);
+}
+
+function filaImp(etiqueta, valor){
+  return `<tr><td>${escapeHtml(etiqueta)}</td><td>${valor===undefined||valor===null||valor==='' ? '—' : escapeHtml(String(valor))}</td></tr>`;
+}
+
+function imprimirComprobante(c){
+  const nombreSistema = state.config.nombre || 'Bodega';
+  const fechaImpresion = new Date().toLocaleString('es-EC');
+  const filas = [
+    filaImp('Artículo', c.articulo.nombre),
+    filaImp('Marca', c.articulo.marca),
+    filaImp('Modelo', c.articulo.modelo),
+    filaImp('N° Serie', c.articulo.serie),
+    filaImp('Estado del artículo', c.articulo.estado),
+    filaImp(c.tipo==='Préstamo' ? 'Condición al entregar' : 'Condición al recibir', c.condicion),
+    filaImp(c.tipo==='Préstamo' ? 'Persona a quien se presta' : 'Persona que devuelve', c.persona_nombre),
+    filaImp('Custodio responsable', c.custodio_nombre),
+    filaImp('Fecha', c.fecha),
+    filaImp('Hora', c.hora),
+    c.observaciones ? filaImp('Observaciones', c.observaciones) : ''
+  ].join('');
+  const cuerpo = `
+    <h1>${escapeHtml(nombreSistema)}</h1>
+    <div class="sub">Comprobante de ${c.tipo.toLowerCase()} · Impreso el ${escapeHtml(fechaImpresion)}</div>
+    <table>${filas}</table>
+    <div class="firma-row">
+      <div class="firma"><div class="linea"></div>Firma del custodio</div>
+      <div class="firma"><div class="linea"></div>Firma de ${c.tipo==='Préstamo'?'quien recibe':'quien entrega'}</div>
+    </div>`;
+  abrirVentanaImpresion(`Comprobante de ${c.tipo} — ${c.articulo.nombre}`, cuerpo);
+}
+
+function imprimirFichaArticulo(a){
+  const nombreSistema = state.config.nombre || 'Bodega';
+  const fechaImpresion = new Date().toLocaleString('es-EC');
+  const filas = [
+    filaImp('Nombre', a.nombre),
+    filaImp('Marca', a.marca),
+    filaImp('Modelo', a.modelo),
+    filaImp('N° Serie', a.serie),
+    filaImp('Fecha de ingreso', a.fecha_ingreso),
+    filaImp('Estado', a.estado),
+    a.estado==='Prestado' ? filaImp('Prestado a', a.prestado_a) : ''
+  ].join('');
+  const cuerpo = `
+    <h1>${escapeHtml(nombreSistema)}</h1>
+    <div class="sub">Ficha de artículo · Impreso el ${escapeHtml(fechaImpresion)}</div>
+    <table>${filas}</table>`;
+  abrirVentanaImpresion(`Ficha de artículo — ${a.nombre}`, cuerpo);
+}
+
+/* ============================================================
+   UTIL
+   ============================================================ */
+function escapeHtml(str){
+  if(str===undefined || str===null) return '';
+  return String(str).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+}
+function fileToDataUrl(file){
+  return new Promise((res,rej)=>{
+    const r = new FileReader();
+    r.onload = ()=>res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+/* ============================================================
+   EVENTOS
+   ============================================================ */
+function bindGlobalEvents(){
+  // Setup inicial (bootstrap): crea la cuenta del primer administrador en Supabase Auth
+  const formSetup = document.getElementById('form-setup');
+  if(formSetup){
+    document.getElementById('setup-logo-file').addEventListener('change', async (e)=>{
+      const f = e.target.files[0]; if(!f) return;
+      const url = await fileToDataUrl(f);
+      document.getElementById('setup-logo-preview').outerHTML = `<img class="logo-preview" id="setup-logo-preview" src="${url}">`;
+      formSetup.dataset.logo = url;
+    });
+    formSetup.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const nombre = document.getElementById('setup-nombre').value.trim();
+      const adminNombre = document.getElementById('setup-admin-nombre').value.trim();
+      const adminCedula = document.getElementById('setup-admin-cedula').value.trim();
+      const adminCorreo = document.getElementById('setup-admin-correo').value.trim();
+      const adminPin = document.getElementById('setup-admin-pin').value.trim();
+      if(!nombre || !adminNombre || !adminCedula || !adminCorreo || !adminPin){
+        document.getElementById('setup-error').innerHTML = `<div class="err-msg">Completa todos los campos obligatorios.</div>`;
+        return;
+      }
+      if(adminPin.length < 6){
+        document.getElementById('setup-error').innerHTML = `<div class="err-msg">El PIN debe tener al menos 6 dígitos.</div>`;
+        return;
+      }
+      const submitBtn = formSetup.querySelector('button[type="submit"]');
+      if(submitBtn){ submitBtn.disabled = true; submitBtn.textContent = 'Creando sistema…'; }
+
+      const { data: signUpData, error: signUpError } = await sb.auth.signUp({
+        email: adminCorreo,
+        password: adminPin
+      });
+      if(signUpError){
+        document.getElementById('setup-error').innerHTML = `<div class="err-msg">No se pudo crear la cuenta: ${escapeHtml(signUpError.message)}</div>`;
+        if(submitBtn){ submitBtn.disabled = false; submitBtn.textContent = 'Crear sistema'; }
+        return;
+      }
+      if(!signUpData.session){
+        document.getElementById('setup-error').innerHTML = `<div class="err-msg">La cuenta se creó pero no se inició sesión automáticamente. En tu proyecto de Supabase, ve a Authentication → Providers → Email y desactiva "Confirm email", luego intenta de nuevo.</div>`;
+        if(submitBtn){ submitBtn.disabled = false; submitBtn.textContent = 'Crear sistema'; }
+        return;
+      }
+
+      const userId = signUpData.user.id;
+      const { error: adminError } = await sb.from('admins').insert({ id:userId, cedula:adminCedula, nombre:adminNombre, rol:'superadmin' });
+      if(adminError){
+        document.getElementById('setup-error').innerHTML = `<div class="err-msg">Cuenta creada, pero no se pudo registrar el administrador: ${escapeHtml(adminError.message)}</div>`;
+        return;
+      }
+      const nuevaConfig = { id:true, nombre, logo: formSetup.dataset.logo || '', admin_exists:true };
+      await sb.from('config').upsert(nuevaConfig, { onConflict:'id' });
+      state.config = nuevaConfig;
+
+      const {fecha,hora,ts} = fechaHoraActual();
+      await sb.from('accesos').insert({ cedula:adminCedula, nombre:adminNombre, fecha, hora, ts });
+
+      state.session = { id:userId, cedula:adminCedula, nombre:adminNombre, rol:'superadmin' };
+      await cargarDatosInternos();
+      state.view = 'dashboard';
+      render();
+    });
+    return;
+  }
+
+  // Login - paso 1: cédula → resuelve el correo real asociado (vía RPC) antes de pedir el PIN
+  const formLogin = document.getElementById('form-login');
+  if(formLogin){
+    formLogin.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const cedula = document.getElementById('login-cedula').value.trim();
+      if(!cedula){ state.loginError = 'Ingresa tu número de cédula.'; render(); return; }
+      const submitBtn = formLogin.querySelector('button[type="submit"]');
+      if(submitBtn){ submitBtn.disabled = true; submitBtn.textContent = 'Verificando…'; }
+      const correo = await emailPorCedula(cedula);
+      if(!correo){
+        state.loginError = 'Cédula no registrada como administrador del sistema.';
+        render();
+        return;
+      }
+      state.loginError = '';
+      state.loginStep = 'pin';
+      state.loginCedulaTemp = cedula;
+      state.loginEmailTemp = correo;
+      render();
+    });
+    return;
+  }
+
+  // Login - paso 2: PIN (verificado por Supabase Auth, no por este código)
+  const formLoginPin = document.getElementById('form-login-pin');
+  if(formLoginPin){
+    formLoginPin.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const pin = document.getElementById('login-pin').value.trim();
+      const cedula = state.loginCedulaTemp;
+
+      const submitBtn = formLoginPin.querySelector('button[type="submit"]');
+      if(submitBtn){ submitBtn.disabled = true; submitBtn.textContent = 'Verificando…'; }
+
+      const { data, error } = await sb.auth.signInWithPassword({ email: state.loginEmailTemp, password: pin });
+      if(error || !data.session){
+        state.loginError = 'Cédula o PIN incorrectos.';
+        if(submitBtn){ submitBtn.disabled = false; submitBtn.textContent = 'Ingresar'; }
+        render();
+        return;
+      }
+
+      const { data: adminRow, error: adminError } = await sb.from('admins').select('*').eq('id', data.user.id).maybeSingle();
+      if(adminError || !adminRow){
+        state.loginError = 'Tu cuenta no está registrada como administrador de este sistema.';
+        await sb.auth.signOut();
+        render();
+        return;
+      }
+
+      const {fecha,hora,ts} = fechaHoraActual();
+      state.session = { id: adminRow.id, cedula: adminRow.cedula, nombre: adminRow.nombre, rol: adminRow.rol };
+      state.loginError = '';
+      state.loginStep = 'cedula';
+      state.loginCedulaTemp = ''; state.loginEmailTemp = '';
+      await sb.from('accesos').insert({ cedula: adminRow.cedula, nombre: adminRow.nombre, fecha, hora, ts });
+      await cargarDatosInternos();
+      state.view = 'dashboard';
+      render();
+    });
+    const btnVolver = document.getElementById('btn-volver-cedula');
+    if(btnVolver) btnVolver.addEventListener('click', ()=>{
+      state.loginStep = 'cedula';
+      state.loginCedulaTemp = ''; state.loginEmailTemp = '';
+      state.loginError = '';
+      render();
+    });
+    return;
+  }
+
+  // Navegación / shell
+  document.querySelectorAll('[data-nav]').forEach(el=>{
+    el.addEventListener('click', ()=>{ state.view = el.dataset.nav; state.modal=null; render(); });
+  });
+  const btnLogout = document.getElementById('btn-logout');
+  if(btnLogout) btnLogout.addEventListener('click', async ()=>{
+    await sb.auth.signOut();
+    state.session = null; state.loginStep='cedula'; state.loginCedulaTemp=''; state.loginEmailTemp=''; state.loginError='';
+    render();
+  });
+  const btnCambiarPin = document.getElementById('btn-cambiar-pin');
+  if(btnCambiarPin) btnCambiarPin.addEventListener('click', ()=>{ state.modal = {type:'cambiarPin'}; render(); });
+
+  bindDashboardEvents();
+  bindArticulosEvents();
+  bindPersonasEvents();
+  bindPrestamoEvents();
+  bindDevolucionEvents();
+  bindHistorialEvents();
+  bindAdminEvents();
+  bindConfigEvents();
+  bindModalEvents();
+}
+
+function bindDashboardEvents(){}
+
+function bindArticulosEvents(){
+  const btnNuevo = document.getElementById('btn-nuevo-articulo');
+  if(btnNuevo) btnNuevo.addEventListener('click', ()=>{ state.modal = {type:'articulo', data:null}; render(); });
+
+  document.querySelectorAll('[data-editar-articulo]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const art = state.articulos.find(a=>a.id===el.dataset.editarArticulo);
+      state.modal = {type:'articulo', data:art};
+      render();
+    });
+  });
+  document.querySelectorAll('[data-imprimir-articulo]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const art = state.articulos.find(a=>a.id===el.dataset.imprimirArticulo);
+      if(art) imprimirFichaArticulo(art);
+    });
+  });
+  document.querySelectorAll('[data-estado-filtro]').forEach(el=>{
+    el.addEventListener('click', ()=>{ state.filters.articuloEstado = el.dataset.estadoFiltro; render(); });
+  });
+  const buscar = document.getElementById('buscar-articulo');
+  if(buscar) buscar.addEventListener('input', (e)=>{ state.filters.articuloBusqueda = e.target.value; render(); preserveFocus('buscar-articulo'); });
+}
+
+function bindPersonasEvents(){
+  const btnNueva = document.getElementById('btn-nueva-persona');
+  if(btnNueva) btnNueva.addEventListener('click', ()=>{ state.modal = {type:'persona', data:null}; render(); });
+  document.querySelectorAll('[data-editar-persona]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const per = state.personas.find(p=>p.id===el.dataset.editarPersona);
+      state.modal = {type:'persona', data:per};
+      render();
+    });
+  });
+  const buscar = document.getElementById('buscar-persona');
+  if(buscar) buscar.addEventListener('input', (e)=>{ state.filters.personaBusqueda = e.target.value; render(); preserveFocus('buscar-persona'); });
+}
+
+function bindPrestamoEvents(){
+  const sel = document.getElementById('pr-persona-select');
+  if(sel) sel.addEventListener('change', ()=>{
+    document.getElementById('pr-nueva-persona-wrap').style.display = sel.value==='__nueva__' ? 'block' : 'none';
+  });
+  const form = document.getElementById('form-prestamo');
+  if(form) form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const articulo_id = document.getElementById('pr-articulo').value;
+    const articulo = state.articulos.find(a=>a.id===articulo_id);
+    if(!articulo) return;
+    let persona_nombre = '';
+    const selVal = document.getElementById('pr-persona-select').value;
+    if(selVal === '__nueva__'){
+      persona_nombre = document.getElementById('pr-persona-nombre-nueva').value.trim();
+      if(!persona_nombre){ alert('Ingresa el nombre de la nueva persona.'); return; }
+      const { data: nueva, error: errPer } = await sb.from('personas')
+        .insert({ nombre: persona_nombre, documento:'', telefono:'', area:'' }).select().single();
+      if(errPer){ alert('No se pudo registrar la persona: ' + errPer.message); return; }
+      state.personas.push(nueva);
+    } else if(selVal){
+      const p = state.personas.find(p=>p.id===selVal);
+      persona_nombre = p ? p.nombre : '';
+    } else {
+      alert('Selecciona o registra una persona.');
+      return;
+    }
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if(submitBtn){ submitBtn.disabled = true; submitBtn.textContent = 'Guardando…'; }
+
+    const {fecha,hora,ts} = fechaHoraActual();
+    const condicion = document.getElementById('pr-condicion').value;
+    const observaciones = document.getElementById('pr-observaciones').value.trim();
+
+    const { error: errArt } = await sb.from('articulos')
+      .update({ estado:'Prestado', prestado_a: persona_nombre }).eq('id', articulo.id);
+    if(errArt){ alert('No se pudo actualizar el artículo: ' + errArt.message); if(submitBtn){submitBtn.disabled=false; submitBtn.textContent='Confirmar préstamo';} return; }
+
+    const { error: errTx } = await sb.from('transacciones').insert({
+      tipo:'Préstamo', articulo_id: articulo.id, articulo_nombre: articulo.nombre,
+      persona_nombre, custodio_nombre: state.session.nombre, custodio_cedula: state.session.cedula,
+      fecha, hora, ts, condicion, observaciones
+    });
+    if(errTx){ alert('No se pudo registrar la transacción: ' + errTx.message); }
+
+    await cargarDatosInternos();
+    state.view = 'dashboard';
+    state.modal = { type:'comprobante', data:{
+      tipo:'Préstamo',
+      articulo:{ nombre:articulo.nombre, marca:articulo.marca, modelo:articulo.modelo, serie:articulo.serie, estado:'Prestado' },
+      persona_nombre, custodio_nombre: state.session.nombre,
+      fecha, hora, condicion, observaciones
+    }};
+    render();
+  });
+}
+
+function bindDevolucionEvents(){
+  const selArt = document.getElementById('dv-articulo');
+  if(selArt) selArt.addEventListener('change', ()=>{
+    const opt = selArt.options[selArt.selectedIndex];
+    const prestado_a = opt ? opt.dataset.prestadoA : '';
+    const campoPersona = document.getElementById('dv-persona-nombre');
+    if(campoPersona && prestado_a) campoPersona.value = prestado_a;
+  });
+  const form = document.getElementById('form-devolucion');
+  if(form) form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const articulo_id = document.getElementById('dv-articulo').value;
+    const articulo = state.articulos.find(a=>a.id===articulo_id);
+    if(!articulo) return;
+    const persona_nombre = document.getElementById('dv-persona-nombre').value.trim() || articulo.prestado_a || 'No especificado';
+    const condicion = document.getElementById('dv-condicion').value;
+    const nuevoEstado = document.getElementById('dv-nuevo-estado').value;
+    const observaciones = document.getElementById('dv-observaciones').value.trim();
+    const {fecha,hora,ts} = fechaHoraActual();
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if(submitBtn){ submitBtn.disabled = true; submitBtn.textContent = 'Guardando…'; }
+
+    const { error: errArt } = await sb.from('articulos')
+      .update({ estado: nuevoEstado, prestado_a: '' }).eq('id', articulo.id);
+    if(errArt){ alert('No se pudo actualizar el artículo: ' + errArt.message); if(submitBtn){submitBtn.disabled=false; submitBtn.textContent='Confirmar devolución';} return; }
+
+    const { error: errTx } = await sb.from('transacciones').insert({
+      tipo:'Devolución', articulo_id: articulo.id, articulo_nombre: articulo.nombre,
+      persona_nombre, custodio_nombre: state.session.nombre, custodio_cedula: state.session.cedula,
+      fecha, hora, ts, condicion, observaciones
+    });
+    if(errTx){ alert('No se pudo registrar la transacción: ' + errTx.message); }
+
+    await cargarDatosInternos();
+    state.view = 'dashboard';
+    state.modal = { type:'comprobante', data:{
+      tipo:'Devolución',
+      articulo:{ nombre:articulo.nombre, marca:articulo.marca, modelo:articulo.modelo, serie:articulo.serie, estado:nuevoEstado },
+      persona_nombre, custodio_nombre: state.session.nombre,
+      fecha, hora, condicion, observaciones
+    }};
+    render();
+  });
+}
+
+function bindHistorialEvents(){
+  const selArt = document.getElementById('filtro-hist-articulo');
+  if(selArt) selArt.addEventListener('change', (e)=>{ state.filters.histArticulo = e.target.value; render(); });
+  const inpPer = document.getElementById('filtro-hist-persona');
+  if(inpPer) inpPer.addEventListener('input', (e)=>{ state.filters.histPersona = e.target.value; render(); preserveFocus('filtro-hist-persona'); });
+  const btnLimpiar = document.getElementById('btn-limpiar-filtros-hist');
+  if(btnLimpiar) btnLimpiar.addEventListener('click', ()=>{ state.filters.histArticulo=''; state.filters.histPersona=''; render(); });
+}
+
+function bindAdminEvents(){
+  const btnNuevo = document.getElementById('btn-nuevo-admin');
+  if(btnNuevo) btnNuevo.addEventListener('click', ()=>{ state.modal = {type:'admin', data:null}; render(); });
+  document.querySelectorAll('[data-editar-admin]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const adm = state.admins.find(a=>a.id===el.dataset.editarAdmin);
+      state.modal = {type:'admin', data:adm};
+      render();
+    });
+  });
+}
+
+function bindConfigEvents(){
+  const fileInput = document.getElementById('cfg-logo-file');
+  if(fileInput) fileInput.addEventListener('change', async (e)=>{
+    const f = e.target.files[0]; if(!f) return;
+    const url = await fileToDataUrl(f);
+    document.getElementById('cfg-logo-preview').outerHTML = `<img class="logo-preview" id="cfg-logo-preview" src="${url}">`;
+    fileInput.form.dataset.logo = url;
+  });
+  const btnQuitar = document.getElementById('btn-quitar-logo');
+  if(btnQuitar) btnQuitar.addEventListener('click', ()=>{
+    document.getElementById('cfg-logo-preview').outerHTML = `<div class="logo-preview-ph" id="cfg-logo-preview">Sin logo</div>`;
+    document.getElementById('form-config').dataset.logo = '__remove__';
+  });
+  const form = document.getElementById('form-config');
+  if(form) form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const nombre = document.getElementById('cfg-nombre').value.trim();
+    let logo = state.config.logo;
+    if(form.dataset.logo === '__remove__') logo = '';
+    else if(form.dataset.logo) logo = form.dataset.logo;
+    const nuevaConfig = { id:true, nombre, logo, admin_exists:true };
+    const { error } = await sb.from('config').upsert(nuevaConfig, { onConflict:'id' });
+    if(error){
+      document.getElementById('config-ok').innerHTML = `<div class="err-msg">No se pudo guardar: ${escapeHtml(error.message)}</div>`;
+      return;
+    }
+    state.config = nuevaConfig;
+    render();
+    setTimeout(()=>{
+      const ok = document.getElementById('config-ok');
+      if(ok) ok.innerHTML = `<div class="ok-msg">Configuración guardada correctamente.</div>`;
+    },0);
+  });
+}
+
+function bindModalEvents(){
+  const backdrop = document.getElementById('modal-backdrop');
+  if(!backdrop) return;
+  backdrop.addEventListener('click', (e)=>{ if(e.target===backdrop){ state.modal=null; render(); } });
+  const btnClose = document.getElementById('btn-cerrar-modal');
+  if(btnClose) btnClose.addEventListener('click', ()=>{ state.modal=null; render(); });
+  const btnCancelar = document.getElementById('btn-cancelar-modal');
+  if(btnCancelar) btnCancelar.addEventListener('click', ()=>{ state.modal=null; render(); });
+
+  // Comprobante de préstamo / devolución
+  const btnImprimirComp = document.getElementById('btn-imprimir-comprobante');
+  if(btnImprimirComp) btnImprimirComp.addEventListener('click', ()=>{ imprimirComprobante(state.modal.data); });
+  const btnCerrarComp = document.getElementById('btn-cerrar-comprobante');
+  if(btnCerrarComp) btnCerrarComp.addEventListener('click', ()=>{ state.modal=null; render(); });
+
+  // Formulario: cambiar mi propio PIN
+  const formPin = document.getElementById('form-cambiar-pin');
+  if(formPin) formPin.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const nuevo = document.getElementById('nuevo-pin').value.trim();
+    const confirmar = document.getElementById('nuevo-pin-confirmar').value.trim();
+    if(nuevo.length < 6){
+      document.getElementById('cambiar-pin-error').innerHTML = `<div class="err-msg">El PIN debe tener al menos 6 dígitos.</div>`;
+      return;
+    }
+    if(nuevo !== confirmar){
+      document.getElementById('cambiar-pin-error').innerHTML = `<div class="err-msg">Los PIN no coinciden.</div>`;
+      return;
+    }
+    const { error } = await sb.auth.updateUser({ password: nuevo });
+    if(error){
+      document.getElementById('cambiar-pin-error').innerHTML = `<div class="err-msg">No se pudo actualizar: ${escapeHtml(error.message)}</div>`;
+      return;
+    }
+    state.modal = null;
+    render();
+    alert('Tu PIN se actualizó correctamente.');
+  });
+
+  // Formulario artículo
+  const formArt = document.getElementById('form-articulo');
+  if(formArt) formArt.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const id = document.getElementById('art-id').value;
+    const data = {
+      nombre: document.getElementById('art-nombre').value.trim(),
+      marca: document.getElementById('art-marca').value.trim(),
+      modelo: document.getElementById('art-modelo').value.trim(),
+      serie: document.getElementById('art-serie').value.trim(),
+      fecha_ingreso: document.getElementById('art-fecha').value,
+      estado: document.getElementById('art-estado').value,
+    };
+    let error;
+    if(id){
+      ({ error } = await sb.from('articulos').update(data).eq('id', id));
+    } else {
+      ({ error } = await sb.from('articulos').insert({ ...data, prestado_a:'' }));
+    }
+    if(error){ alert('No se pudo guardar el artículo: ' + error.message); return; }
+    await cargarDatosInternos();
+    state.modal = null;
+    render();
+  });
+  const btnDelArt = document.getElementById('btn-eliminar-articulo');
+  if(btnDelArt) btnDelArt.addEventListener('click', async ()=>{
+    if(!confirm('¿Eliminar este artículo del sistema? Esta acción no se puede deshacer.')) return;
+    const id = document.getElementById('art-id').value;
+    const { error } = await sb.from('articulos').delete().eq('id', id);
+    if(error){ alert('No se pudo eliminar: ' + error.message); return; }
+    await cargarDatosInternos();
+    state.modal = null;
+    render();
+  });
+
+  // Formulario persona
+  const formPer = document.getElementById('form-persona');
+  if(formPer) formPer.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const id = document.getElementById('per-id').value;
+    const data = {
+      nombre: document.getElementById('per-nombre').value.trim(),
+      documento: document.getElementById('per-documento').value.trim(),
+      telefono: document.getElementById('per-telefono').value.trim(),
+      area: document.getElementById('per-area').value.trim(),
+    };
+    let error;
+    if(id){
+      ({ error } = await sb.from('personas').update(data).eq('id', id));
+    } else {
+      ({ error } = await sb.from('personas').insert(data));
+    }
+    if(error){ alert('No se pudo guardar la persona: ' + error.message); return; }
+    await cargarDatosInternos();
+    state.modal = null;
+    render();
+  });
+  const btnDelPer = document.getElementById('btn-eliminar-persona');
+  if(btnDelPer) btnDelPer.addEventListener('click', async ()=>{
+    if(!confirm('¿Eliminar esta persona del sistema?')) return;
+    const id = document.getElementById('per-id').value;
+    const { error } = await sb.from('personas').delete().eq('id', id);
+    if(error){ alert('No se pudo eliminar: ' + error.message); return; }
+    await cargarDatosInternos();
+    state.modal = null;
+    render();
+  });
+
+  // Formulario admin (crear nuevo administrador o editar uno existente)
+  const formAdm = document.getElementById('form-admin');
+  if(formAdm) formAdm.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const idOriginal = document.getElementById('adm-id-original').value;
+    const nombre = document.getElementById('adm-nombre').value.trim();
+    const cedula = document.getElementById('adm-cedula').value.trim();
+    const esSuperadminChk = document.getElementById('adm-es-superadmin');
+    const rol = (esSuperadminChk && esSuperadminChk.checked) ? 'superadmin' : 'admin';
+    const submitBtn = formAdm.querySelector('button[type="submit"]');
+
+    if(!idOriginal){
+      // Nuevo administrador: crea su cuenta con un cliente temporal (no afecta tu sesión)
+      const pinEl = document.getElementById('adm-pin');
+      const pin = pinEl.value.trim();
+      const correo = document.getElementById('adm-correo').value.trim();
+      if(state.admins.some(a=>a.cedula===cedula)){ alert('Ya existe un administrador con esa cédula.'); return; }
+      if(!correo){ alert('Ingresa un correo electrónico.'); return; }
+      if(!pin || pin.length < 6){ alert('El PIN debe tener al menos 6 dígitos.'); return; }
+      if(submitBtn){ submitBtn.disabled = true; submitBtn.textContent = 'Creando…'; }
+
+      const tempClient = makeTempAuthClient();
+      const { data: signUpData, error: signUpError } = await tempClient.auth.signUp({
+        email: correo, password: pin
+      });
+      if(signUpError){ alert('No se pudo crear la cuenta: ' + signUpError.message); if(submitBtn){submitBtn.disabled=false; submitBtn.textContent='Crear administrador';} return; }
+      if(!signUpData.user){ alert('No se pudo crear la cuenta del nuevo administrador.'); return; }
+
+      const { error: insError } = await sb.from('admins').insert({ id: signUpData.user.id, cedula, nombre, rol });
+      if(insError){ alert('La cuenta se creó, pero no se pudo registrar como administrador: ' + insError.message); return; }
+    } else {
+      const actual = state.admins.find(a=>a.id===idOriginal);
+      const totalSuperadmins = state.admins.filter(x=>x.rol==='superadmin').length;
+      if(actual && actual.rol==='superadmin' && rol==='admin' && totalSuperadmins<=1){
+        alert('No puedes quitarle el rol de superadministrador: es el único que existe.');
+        return;
+      }
+      const { error } = await sb.from('admins').update({ nombre, rol }).eq('id', idOriginal);
+      if(error){ alert('No se pudo actualizar: ' + error.message); return; }
+    }
+    await cargarDatosInternos();
+    state.modal = null;
+    render();
+  });
+  const btnDelAdm = document.getElementById('btn-eliminar-admin');
+  if(btnDelAdm) btnDelAdm.addEventListener('click', async ()=>{
+    if(state.admins.length<=1){ alert('Debe existir al menos un administrador en el sistema.'); return; }
+    const idOriginal = document.getElementById('adm-id-original').value;
+    const objetivo = state.admins.find(a=>a.id===idOriginal);
+    const totalSuperadmins = state.admins.filter(x=>x.rol==='superadmin').length;
+    if(objetivo && objetivo.rol==='superadmin' && totalSuperadmins<=1){
+      alert('No puedes quitar al único superadministrador del sistema.');
+      return;
+    }
+    if(!confirm('¿Quitar a esta persona como administradora? Su cuenta seguirá existiendo en Supabase; para eliminarla por completo hazlo desde el panel de Supabase (Authentication → Users).')) return;
+    const { error } = await sb.from('admins').delete().eq('id', idOriginal);
+    if(error){ alert('No se pudo quitar: ' + error.message); return; }
+    await cargarDatosInternos();
+    state.modal = null;
+    render();
+  });
+}
+
+function preserveFocus(id){
+  const el = document.getElementById(id);
+  if(el){ el.focus(); const v = el.value; el.value=''; el.value=v; }
+}
+
+/* ============================================================
+   INICIO
+   ============================================================ */
+cargarConfigPublica();
+</script>
+</body>
+</html>
