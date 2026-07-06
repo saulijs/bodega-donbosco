@@ -81,6 +81,41 @@ create table if not exists public.accesos (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.alumnos (
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null,
+  curso text,
+  paralelo text,
+  nivel text,
+  created_at timestamptz not null default now()
+);
+alter table public.alumnos drop constraint if exists alumnos_unico;
+alter table public.alumnos add constraint alumnos_unico unique (nombre, curso, paralelo, nivel);
+
+create sequence if not exists public.cobros_numero_recibo_seq start 1;
+
+create table if not exists public.cobros (
+  id uuid primary key default gen_random_uuid(),
+  numero_recibo bigint not null default nextval('public.cobros_numero_recibo_seq'),
+  fecha text,
+  hora text,
+  ts bigint,
+  alumno_id uuid references public.alumnos(id) on delete set null,
+  alumno_nombre text not null,
+  curso text,
+  paralelo text,
+  nivel text,
+  valor numeric(10,2) not null,
+  valor_letras text,
+  concepto text,
+  custodio_nombre text,
+  custodio_cedula text,
+  created_at timestamptz not null default now()
+);
+alter table public.cobros drop constraint if exists cobros_numero_recibo_key;
+alter table public.cobros add constraint cobros_numero_recibo_key unique (numero_recibo);
+grant usage, select on sequence public.cobros_numero_recibo_seq to anon, authenticated;
+
 -- ---------- Funciones auxiliares (evitan recursión infinita en RLS) ----------
 create or replace function public.is_admin()
 returns boolean
@@ -116,6 +151,8 @@ alter table public.personas enable row level security;
 alter table public.articulos enable row level security;
 alter table public.transacciones enable row level security;
 alter table public.accesos enable row level security;
+alter table public.alumnos enable row level security;
+alter table public.cobros enable row level security;
 
 drop policy if exists "config_select_publico" on public.config;
 create policy "config_select_publico" on public.config for select using (true);
@@ -137,21 +174,64 @@ create policy "admins_update" on public.admins for update using (public.is_super
 drop policy if exists "admins_delete" on public.admins;
 create policy "admins_delete" on public.admins for delete using (public.is_superadmin());
 
+-- Personas, artículos y alumnos: cualquier admin puede ver/crear/editar,
+-- pero solo el superadministrador puede borrar.
 drop policy if exists "personas_admins" on public.personas;
-create policy "personas_admins" on public.personas
-  for all using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "personas_select" on public.personas;
+drop policy if exists "personas_insert" on public.personas;
+drop policy if exists "personas_update" on public.personas;
+drop policy if exists "personas_delete" on public.personas;
+create policy "personas_select" on public.personas for select using (public.is_admin());
+create policy "personas_insert" on public.personas for insert with check (public.is_admin());
+create policy "personas_update" on public.personas for update using (public.is_admin()) with check (public.is_admin());
+create policy "personas_delete" on public.personas for delete using (public.is_superadmin());
 
 drop policy if exists "articulos_admins" on public.articulos;
-create policy "articulos_admins" on public.articulos
-  for all using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "articulos_select" on public.articulos;
+drop policy if exists "articulos_insert" on public.articulos;
+drop policy if exists "articulos_update" on public.articulos;
+drop policy if exists "articulos_delete" on public.articulos;
+create policy "articulos_select" on public.articulos for select using (public.is_admin());
+create policy "articulos_insert" on public.articulos for insert with check (public.is_admin());
+create policy "articulos_update" on public.articulos for update using (public.is_admin()) with check (public.is_admin());
+create policy "articulos_delete" on public.articulos for delete using (public.is_superadmin());
 
+drop policy if exists "alumnos_admins" on public.alumnos;
+drop policy if exists "alumnos_select" on public.alumnos;
+drop policy if exists "alumnos_insert" on public.alumnos;
+drop policy if exists "alumnos_update" on public.alumnos;
+drop policy if exists "alumnos_delete" on public.alumnos;
+create policy "alumnos_select" on public.alumnos for select using (public.is_admin());
+create policy "alumnos_insert" on public.alumnos for insert with check (public.is_admin());
+create policy "alumnos_update" on public.alumnos for update using (public.is_admin()) with check (public.is_admin());
+create policy "alumnos_delete" on public.alumnos for delete using (public.is_superadmin());
+
+-- Historiales (transacciones, accesos, cobros): cualquier admin puede ver/crear
+-- (se generan durante la operación normal), pero solo el superadministrador
+-- puede borrar un registro puntual.
 drop policy if exists "transacciones_admins" on public.transacciones;
-create policy "transacciones_admins" on public.transacciones
-  for all using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "transacciones_select" on public.transacciones;
+drop policy if exists "transacciones_insert" on public.transacciones;
+drop policy if exists "transacciones_delete" on public.transacciones;
+create policy "transacciones_select" on public.transacciones for select using (public.is_admin());
+create policy "transacciones_insert" on public.transacciones for insert with check (public.is_admin());
+create policy "transacciones_delete" on public.transacciones for delete using (public.is_superadmin());
 
 drop policy if exists "accesos_admins" on public.accesos;
-create policy "accesos_admins" on public.accesos
-  for all using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "accesos_select" on public.accesos;
+drop policy if exists "accesos_insert" on public.accesos;
+drop policy if exists "accesos_delete" on public.accesos;
+create policy "accesos_select" on public.accesos for select using (public.is_admin());
+create policy "accesos_insert" on public.accesos for insert with check (public.is_admin());
+create policy "accesos_delete" on public.accesos for delete using (public.is_superadmin());
+
+drop policy if exists "cobros_admins" on public.cobros;
+drop policy if exists "cobros_select" on public.cobros;
+drop policy if exists "cobros_insert" on public.cobros;
+drop policy if exists "cobros_delete" on public.cobros;
+create policy "cobros_select" on public.cobros for select using (public.is_admin());
+create policy "cobros_insert" on public.cobros for insert with check (public.is_admin());
+create policy "cobros_delete" on public.cobros for delete using (public.is_superadmin());
 
 -- ============================================================
 -- LISTO. Este script es seguro de volver a correr cuando quieras.

@@ -58,7 +58,7 @@
   }
   .catalog-card::before{
     content:"";
-    position:absolute; left:0; top:64px; width:100%; height:1px;
+    position:absolute; left:0; top:92px; width:100%; height:1px;
     background:repeating-linear-gradient(90deg, var(--border) 0 6px, transparent 6px 11px);
   }
   .catalog-hole{
@@ -228,6 +228,7 @@
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -277,6 +278,8 @@ let state = {
   personas: [],
   articulos: [],
   transacciones: [],
+  alumnos: [],
+  cobros: [],
   session: null,      // {id, cedula, nombre}
   view: 'dashboard',
   loginError:'',
@@ -285,7 +288,8 @@ let state = {
   loginEmailTemp:'',
   loginAdminNombre:'',
   cedulaInput:'',
-  filters:{ histArticulo:'', histPersona:'', articuloEstado:'todos', articuloBusqueda:'' },
+  filters:{ histArticulo:'', histPersona:'', articuloEstado:'todos', articuloBusqueda:'', alumnoBusqueda:'', cobroBusqueda:'', histCobroAlumno:'' },
+  cobroSeleccion:null,
   modal: null
 };
 
@@ -303,18 +307,22 @@ async function cargarConfigPublica(){
 
 /* ---------- Carga de todos los datos internos (requiere sesión activa) ---------- */
 async function cargarDatosInternos(){
-  const [adminsRes, personasRes, articulosRes, transaccionesRes, accesosRes] = await Promise.all([
+  const [adminsRes, personasRes, articulosRes, transaccionesRes, accesosRes, alumnosRes, cobrosRes] = await Promise.all([
     sb.from('admins').select('*').order('fecha_registro', {ascending:true}),
     sb.from('personas').select('*').order('nombre', {ascending:true}),
     sb.from('articulos').select('*').order('nombre', {ascending:true}),
     sb.from('transacciones').select('*').order('ts', {ascending:false}),
     sb.from('accesos').select('*').order('ts', {ascending:false}),
+    sb.from('alumnos').select('*').order('nombre', {ascending:true}),
+    sb.from('cobros').select('*').order('ts', {ascending:false}),
   ]);
   state.admins = adminsRes.data || [];
   state.personas = personasRes.data || [];
   state.articulos = articulosRes.data || [];
   state.transacciones = transaccionesRes.data || [];
   state.accesos = accesosRes.data || [];
+  state.alumnos = alumnosRes.data || [];
+  state.cobros = cobrosRes.data || [];
 }
 
 
@@ -360,7 +368,7 @@ function renderSetup(){
       <form id="form-setup">
         <div class="form-field" style="margin-bottom:14px;">
           <label>Nombre del negocio o institución</label>
-          <input type="text" id="setup-nombre" placeholder="Ej. Bodega Central IE San José" required>
+          <input type="text" id="setup-nombre" placeholder="Ej. Bodega Central UE Don Bosco" required>
         </div>
         <div class="form-field" style="margin-bottom:14px;">
           <label>Logo (opcional)</label>
@@ -450,14 +458,19 @@ const NAV = [
   { group:'General', items:[
     {id:'dashboard', label:'Panel general', icon:'◆'},
   ]},
-  { group:'Operación', items:[
+  { group:'Bodega', items:[
     {id:'prestamos', label:'Prestar artículo', icon:'↦'},
     {id:'devoluciones', label:'Registrar devolución', icon:'↤'},
     {id:'historial', label:'Historial', icon:'≡'},
   ]},
+  { group:'Cobros', items:[
+    {id:'cobrar', label:'Registrar cobro', icon:'$'},
+    {id:'historial_cobros', label:'Historial de cobros', icon:'≡'},
+  ]},
   { group:'Bases de datos', items:[
     {id:'articulos', label:'Artículos', icon:'▣'},
     {id:'personas', label:'Personas', icon:'☺'},
+    {id:'alumnos', label:'Alumnos', icon:'☺'},
   ]},
   { group:'Administración', items:[
     {id:'administradores', label:'Administradores', icon:'★'},
@@ -516,6 +529,9 @@ function renderView(){
     case 'administradores': return renderAdministradores();
     case 'accesos': return renderAccesos();
     case 'configuracion': return renderConfiguracion();
+    case 'alumnos': return renderAlumnos();
+    case 'cobrar': return renderCobrar();
+    case 'historial_cobros': return renderHistorialCobros();
     default: return renderDashboard();
   }
 }
@@ -651,7 +667,7 @@ function articuloForm(articulo){
       </div>
     </div>
     <div class="form-actions">
-      ${a.id ? `<button type="button" class="btn btn-danger btn-sm" id="btn-eliminar-articulo" style="margin-right:auto;">Eliminar</button>`:''}
+      ${(a.id && soySuperadmin()) ? `<button type="button" class="btn btn-danger btn-sm" id="btn-eliminar-articulo" style="margin-right:auto;">Eliminar</button>`:''}
       <button type="button" class="btn btn-ghost" id="btn-cancelar-modal">Cancelar</button>
       <button type="submit" class="btn btn-primary">${a.id?'Guardar cambios':'Registrar artículo'}</button>
     </div>
@@ -706,9 +722,70 @@ function personaForm(persona){
       <div class="form-field full"><label>Área / Referencia</label><input type="text" id="per-area" value="${escapeHtml(p.area)}" placeholder="Ej. Departamento, curso, empresa…"></div>
     </div>
     <div class="form-actions">
-      ${p.id ? `<button type="button" class="btn btn-danger btn-sm" id="btn-eliminar-persona" style="margin-right:auto;">Eliminar</button>`:''}
+      ${(p.id && soySuperadmin()) ? `<button type="button" class="btn btn-danger btn-sm" id="btn-eliminar-persona" style="margin-right:auto;">Eliminar</button>`:''}
       <button type="button" class="btn btn-ghost" id="btn-cancelar-modal">Cancelar</button>
       <button type="submit" class="btn btn-primary">${p.id?'Guardar cambios':'Registrar persona'}</button>
+    </div>
+  </form>`;
+}
+
+/* ============================================================
+   ALUMNOS
+   ============================================================ */
+function renderAlumnos(){
+  const q = (state.filters.alumnoBusqueda||'').toLowerCase();
+  let lista = state.alumnos.filter(a=> !q || [a.nombre,a.curso,a.paralelo,a.nivel].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>a.nombre.localeCompare(b.nombre));
+
+  return `
+  <div class="topbar">
+    <div><h1>Base de alumnos</h1><div class="topbar-sub">${state.alumnos.length} alumno(s) registrados</div></div>
+    <div style="display:flex; gap:8px;">
+      <input type="file" id="input-excel-alumnos" accept=".xlsx,.xls,.csv" style="display:none;">
+      <button class="btn btn-teal" id="btn-importar-excel">Importar Excel</button>
+      <button class="btn btn-primary" id="btn-nuevo-alumno">+ Nuevo alumno</button>
+    </div>
+  </div>
+  <div id="import-alumnos-msg"></div>
+  <div class="panel">
+    <div class="panel-head">
+      <div></div>
+      <input class="search-input" id="buscar-alumno" placeholder="Buscar por nombre, curso, paralelo o nivel…" value="${escapeHtml(state.filters.alumnoBusqueda||'')}">
+    </div>
+    ${lista.length===0 ? emptyState('☺','No hay alumnos registrados todavía. Usa "Importar Excel" o agrega uno manualmente.') : `
+    <table>
+      <thead><tr><th>Alumno</th><th>Curso</th><th>Paralelo</th><th>Nivel</th><th></th></tr></thead>
+      <tbody>
+        ${lista.map(a=>`
+          <tr>
+            <td><strong>${escapeHtml(a.nombre)}</strong></td>
+            <td>${escapeHtml(a.curso||'—')}</td>
+            <td>${escapeHtml(a.paralelo||'—')}</td>
+            <td>${escapeHtml(a.nivel||'—')}</td>
+            <td><button class="btn btn-ghost btn-sm" data-editar-alumno="${a.id}">Editar</button></td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`}
+  </div>
+  <div class="hint" style="max-width:640px;">El Excel a importar debe tener columnas llamadas <strong>ALUMNO</strong>, <strong>CURSO</strong>, <strong>PARALELO</strong> y <strong>NIVEL</strong> (no importa mayúsculas/minúsculas ni el orden). Si un alumno ya existe con los mismos datos, no se duplica.</div>
+  `;
+}
+
+function alumnoForm(alumno){
+  const a = alumno || { nombre:'',curso:'',paralelo:'',nivel:'' };
+  return `
+  <form id="form-alumno">
+    <input type="hidden" id="alu-id" value="${a.id||''}">
+    <div class="form-grid">
+      <div class="form-field full"><label>Apellidos y nombres del alumno</label><input type="text" id="alu-nombre" value="${escapeHtml(a.nombre)}" required></div>
+      <div class="form-field"><label>Curso</label><input type="text" id="alu-curso" value="${escapeHtml(a.curso)}"></div>
+      <div class="form-field"><label>Paralelo</label><input type="text" id="alu-paralelo" value="${escapeHtml(a.paralelo)}"></div>
+      <div class="form-field full"><label>Nivel</label><input type="text" id="alu-nivel" value="${escapeHtml(a.nivel)}"></div>
+    </div>
+    <div class="form-actions">
+      ${(a.id && soySuperadmin()) ? `<button type="button" class="btn btn-danger btn-sm" id="btn-eliminar-alumno" style="margin-right:auto;">Eliminar</button>`:''}
+      <button type="button" class="btn btn-ghost" id="btn-cancelar-modal">Cancelar</button>
+      <button type="submit" class="btn btn-primary">${a.id?'Guardar cambios':'Registrar alumno'}</button>
     </div>
   </form>`;
 }
@@ -823,7 +900,7 @@ function renderHistorial(){
     </div>
     ${lista.length===0 ? emptyState('≡','No se encontraron transacciones con estos filtros.') : `
     <table>
-      <thead><tr><th>Tipo</th><th>Artículo</th><th>Persona</th><th>Custodio</th><th>Fecha</th><th>Hora</th><th>Condición</th><th>Observaciones</th></tr></thead>
+      <thead><tr><th>Tipo</th><th>Artículo</th><th>Persona</th><th>Custodio</th><th>Fecha</th><th>Hora</th><th>Condición</th><th>Observaciones</th>${soySuperadmin()?'<th></th>':''}</tr></thead>
       <tbody>
         ${lista.map(t=>`
           <tr>
@@ -835,6 +912,103 @@ function renderHistorial(){
             <td class="cell-mono">${t.hora}</td>
             <td>${condicionBadge(t.condicion)}</td>
             <td style="max-width:220px; font-size:12.3px; color:var(--ink-soft);">${escapeHtml(t.observaciones||'—')}</td>
+            ${soySuperadmin()?`<td><button class="btn btn-danger btn-sm" data-eliminar-transaccion="${t.id}">Eliminar</button></td>`:''}
+          </tr>`).join('')}
+      </tbody>
+    </table>`}
+  </div>
+  `;
+}
+
+/* ============================================================
+   COBROS
+   ============================================================ */
+function renderCobrar(){
+  const sel = state.cobroSeleccion;
+  const q = (state.filters.cobroBusqueda||'').trim().toLowerCase();
+  const resultados = (!sel && q) ? state.alumnos.filter(a=>a.nombre.toLowerCase().includes(q)).slice(0,8) : [];
+
+  return `
+  <div class="topbar"><div><h1>Registrar cobro</h1><div class="topbar-sub">Busca al alumno y registra el valor cobrado</div></div></div>
+  <div class="panel" style="max-width:640px;">
+    ${!sel ? `
+    <div class="form-field full">
+      <label>Buscar alumno</label>
+      <input type="text" id="cb-buscar-alumno" placeholder="Escribe el nombre completo o parte de él…" value="${escapeHtml(state.filters.cobroBusqueda||'')}" autocomplete="off">
+    </div>
+    ${q && resultados.length===0 ? `<div class="hint">No se encontraron alumnos con ese nombre.</div>` : ''}
+    ${resultados.length>0 ? `
+    <table style="margin-top:10px;">
+      <thead><tr><th>Alumno</th><th>Curso</th><th>Paralelo</th><th>Nivel</th><th></th></tr></thead>
+      <tbody>
+        ${resultados.map(a=>`
+          <tr>
+            <td><strong>${escapeHtml(a.nombre)}</strong></td>
+            <td>${escapeHtml(a.curso||'—')}</td>
+            <td>${escapeHtml(a.paralelo||'—')}</td>
+            <td>${escapeHtml(a.nivel||'—')}</td>
+            <td><button type="button" class="btn btn-primary btn-sm" data-seleccionar-alumno-cobro="${a.id}">Seleccionar</button></td>
+          </tr>`).join('')}
+      </tbody>
+    </table>` : ''}
+    ` : `
+    <div class="panel" style="background:var(--surface-alt); margin-bottom:16px; padding:14px 16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+        <div>
+          <strong>${escapeHtml(sel.nombre)}</strong>
+          <div style="font-size:12px; color:var(--ink-soft); margin-top:2px;">${escapeHtml(sel.curso||'—')} · ${escapeHtml(sel.paralelo||'—')} · ${escapeHtml(sel.nivel||'—')}</div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-cambiar-alumno-cobro">Cambiar</button>
+      </div>
+    </div>
+    <form id="form-cobro">
+      <div class="form-grid">
+        <div class="form-field"><label>Valor a cobrar (USD)</label><input type="number" step="0.01" min="0.01" id="cb-valor" required></div>
+        <div class="form-field"><label>Custodio responsable</label><input type="text" value="${escapeHtml(state.session.nombre)}" disabled></div>
+        <div class="form-field full"><div class="hint" id="cb-valor-letras" style="margin-top:0;">&nbsp;</div></div>
+        <div class="form-field full"><label>Por concepto de</label><input type="text" id="cb-concepto" placeholder="Ej. Pensión mayo, matrícula, materiales…" required></div>
+      </div>
+      <div class="form-actions"><button type="submit" class="btn btn-primary">Confirmar cobro</button></div>
+    </form>
+    `}
+  </div>
+  `;
+}
+
+function renderHistorialCobros(){
+  const f = state.filters;
+  let lista = [...state.cobros].sort((a,b)=>b.ts-a.ts);
+  if(f.histCobroAlumno) lista = lista.filter(c=>c.alumno_nombre.toLowerCase().includes(f.histCobroAlumno.toLowerCase()));
+  const totalValor = lista.reduce((s,c)=>s+Number(c.valor||0),0);
+
+  return `
+  <div class="topbar"><div><h1>Historial de cobros</h1><div class="topbar-sub">${lista.length} recibo(s) · Total: $${totalValor.toFixed(2)}</div></div></div>
+  <div class="panel">
+    <div class="panel-head">
+      <div class="toolbar">
+        <input class="text-input" id="filtro-hist-cobro-alumno" placeholder="Buscar por alumno…" value="${escapeHtml(f.histCobroAlumno)}">
+        ${f.histCobroAlumno ? `<button class="btn btn-ghost btn-sm" id="btn-limpiar-filtro-hist-cobro">Limpiar filtro</button>` : ''}
+      </div>
+    </div>
+    ${lista.length===0 ? emptyState('$','No se encontraron cobros con estos filtros.') : `
+    <table>
+      <thead><tr><th>Recibo</th><th>Alumno</th><th>Curso</th><th>Paralelo</th><th>Nivel</th><th>Valor</th><th>Concepto</th><th>Custodio</th><th>Fecha</th><th></th></tr></thead>
+      <tbody>
+        ${lista.map(c=>`
+          <tr>
+            <td class="cell-mono">${String(c.numero_recibo).padStart(6,'0')}</td>
+            <td>${escapeHtml(c.alumno_nombre)}</td>
+            <td>${escapeHtml(c.curso||'—')}</td>
+            <td>${escapeHtml(c.paralelo||'—')}</td>
+            <td>${escapeHtml(c.nivel||'—')}</td>
+            <td class="cell-mono">$${Number(c.valor).toFixed(2)}</td>
+            <td style="max-width:200px; font-size:12.3px; color:var(--ink-soft);">${escapeHtml(c.concepto||'—')}</td>
+            <td>${escapeHtml(c.custodio_nombre)}</td>
+            <td class="cell-mono">${c.fecha}</td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-ghost btn-sm" data-reimprimir-recibo="${c.id}">Imprimir</button>
+              ${soySuperadmin()?`<button class="btn btn-danger btn-sm" data-eliminar-cobro="${c.id}">Eliminar</button>`:''}
+            </td>
           </tr>`).join('')}
       </tbody>
     </table>`}
@@ -935,6 +1109,7 @@ function renderAccesos(){
         <div class="access-dot"></div>
         <div style="flex:1;"><strong>${escapeHtml(a.nombre)}</strong> <span class="cell-mono" style="color:var(--ink-soft);">· ${escapeHtml(a.cedula)}</span></div>
         <div class="cell-mono" style="color:var(--ink-soft);">${a.fecha} — ${a.hora}</div>
+        ${soySuperadmin()?`<button class="btn btn-danger btn-sm" data-eliminar-acceso="${a.id}" style="margin-left:12px;">Eliminar</button>`:''}
       </div>
     `).join('')}
   </div>
@@ -982,6 +1157,8 @@ function renderModal(){
   if(m.type==='admin'){ title = m.data?'Editar administrador':'Nuevo administrador'; sub='Custodios autorizados a ingresar al sistema'; body = adminForm(m.data); }
   if(m.type==='cambiarPin'){ title = 'Cambiar mi PIN'; sub='Se aplica solo a tu propia cuenta'; body = cambiarPinForm(); }
   if(m.type==='comprobante'){ title = `${m.data.tipo} registrado(a)`; sub='Puedes imprimir el comprobante para firma física.'; body = comprobanteResumen(m.data); }
+  if(m.type==='alumno'){ title = m.data?'Editar alumno':'Nuevo alumno'; sub='Datos del alumno para registrar cobros'; body = alumnoForm(m.data); }
+  if(m.type==='recibo'){ title = 'Cobro registrado'; sub='Puedes imprimir el recibo de pago (3 copias en una hoja A4).'; body = reciboResumen(m.data); }
   return `
   <div class="modal-backdrop" id="modal-backdrop">
     <div class="modal-box">
@@ -1028,6 +1205,52 @@ function comprobanteResumen(c){
 }
 
 /* ============================================================
+   NÚMERO A LETRAS (para recibos de cobro)
+   ============================================================ */
+const NAL_UNIDADES = ['', 'uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve'];
+const NAL_10_19 = ['diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve'];
+const NAL_VEINTIS = ['veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve'];
+const NAL_DECENAS = ['','','veinte','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'];
+const NAL_CENTENAS = ['','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos'];
+
+function nalDecenas(n){
+  if(n<10) return NAL_UNIDADES[n];
+  if(n<20) return NAL_10_19[n-10];
+  if(n<30) return NAL_VEINTIS[n-20];
+  const d = Math.floor(n/10), u = n%10;
+  return u===0 ? NAL_DECENAS[d] : `${NAL_DECENAS[d]} y ${NAL_UNIDADES[u]}`;
+}
+function nalCentenas(n){
+  if(n===100) return 'cien';
+  if(n<100) return nalDecenas(n);
+  const c = Math.floor(n/100), resto = n%100;
+  return resto===0 ? NAL_CENTENAS[c] : `${NAL_CENTENAS[c]} ${nalDecenas(resto)}`;
+}
+function nalMiles(n){
+  const miles = Math.floor(n/1000), resto = n%1000;
+  let out = '';
+  if(miles===1) out = 'mil';
+  else if(miles>1) out = `${nalCentenas(miles)} mil`;
+  if(resto>0) out += (out?' ':'') + nalCentenas(resto);
+  return out;
+}
+function nalEntero(n){
+  const millones = Math.floor(n/1000000), resto = n%1000000;
+  let out = '';
+  if(millones===1) out = 'un millón';
+  else if(millones>1) out = `${nalCentenas(millones)} millones`;
+  if(resto>0) out += (out?' ':'') + nalMiles(resto);
+  return out || 'cero';
+}
+function numeroALetras(valor){
+  const num = Math.abs(Number(valor)||0);
+  const entero = Math.floor(num);
+  const centavos = Math.round((num - entero) * 100);
+  const letras = entero===0 ? 'cero' : nalEntero(entero);
+  return `${letras.toUpperCase()} ${String(centavos).padStart(2,'0')}/100 DÓLARES`;
+}
+
+/* ============================================================
    IMPRESIÓN
    ============================================================ */
 function abrirVentanaImpresion(tituloVentana, htmlCuerpo){
@@ -1045,7 +1268,8 @@ function abrirVentanaImpresion(tituloVentana, htmlCuerpo){
     .firma{flex:1; text-align:center; font-size:12px; color:#5B6252;}
     .firma .linea{border-top:1px solid #20281F; margin-bottom:6px; padding-top:40px;}
     @media print{ body{padding:0;} }
-  </style></head><body>${htmlCuerpo}</body></html>`;
+  </style></head><body>${htmlCuerpo}
+</body></html>`;
   w.document.open();
   w.document.write(doc);
   w.document.close();
@@ -1082,6 +1306,121 @@ function imprimirComprobante(c){
       <div class="firma"><div class="linea"></div>Firma de ${c.tipo==='Préstamo'?'quien recibe':'quien entrega'}</div>
     </div>`;
   abrirVentanaImpresion(`Comprobante de ${c.tipo} — ${c.articulo.nombre}`, cuerpo);
+}
+
+function reciboResumen(c){
+  return `
+  <table style="width:100%; border-collapse:collapse; margin-bottom:18px;">
+    <tr><td style="padding:6px 4px; color:var(--ink-soft); font-size:12.5px; width:38%;">N° de recibo</td><td class="cell-mono" style="padding:6px 4px; font-size:13px;">${String(c.numero_recibo).padStart(6,'0')}</td></tr>
+    <tr><td style="padding:6px 4px; color:var(--ink-soft); font-size:12.5px;">Alumno</td><td style="padding:6px 4px; font-size:13px;"><strong>${escapeHtml(c.alumno_nombre)}</strong></td></tr>
+    <tr><td style="padding:6px 4px; color:var(--ink-soft); font-size:12.5px;">Curso</td><td style="padding:6px 4px; font-size:13px;">${escapeHtml(c.curso||'—')} · ${escapeHtml(c.paralelo||'—')} · ${escapeHtml(c.nivel||'—')}</td></tr>
+    <tr><td style="padding:6px 4px; color:var(--ink-soft); font-size:12.5px;">Valor</td><td style="padding:6px 4px; font-size:13px;">$${Number(c.valor).toFixed(2)} (${escapeHtml(c.valor_letras||'')})</td></tr>
+    <tr><td style="padding:6px 4px; color:var(--ink-soft); font-size:12.5px;">Concepto</td><td style="padding:6px 4px; font-size:13px;">${escapeHtml(c.concepto||'—')}</td></tr>
+  </table>
+  <div class="form-actions">
+    <button type="button" class="btn btn-ghost" id="btn-cerrar-recibo">Listo</button>
+    <button type="button" class="btn btn-primary" id="btn-imprimir-recibo">Imprimir recibo (3 copias)</button>
+  </div>`;
+}
+
+function abrirVentanaImpresionA4(tituloVentana, htmlCuerpo){
+  const w = window.open('', '_blank', 'width=794,height=1123');
+  if(!w){ alert('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes para este sitio.'); return; }
+  const doc = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${escapeHtml(tituloVentana)}</title>
+  <style>
+    @page{ size:A4; margin:8mm; }
+    *{box-sizing:border-box;}
+    body{font-family:Arial, Helvetica, sans-serif; color:#20281F; margin:0;}
+    .recibo{ height:90mm; padding:6mm 8mm; border-bottom:1px dashed #999; }
+    .recibo:last-child{ border-bottom:none; }
+    .recibo-head{ display:flex; justify-content:space-between; align-items:baseline; border-bottom:1.5px solid #20281F; padding-bottom:6px; margin-bottom:10px; }
+    .recibo-head h2{ font-size:14px; margin:0; }
+    .recibo-num{ font-family:'Courier New',monospace; font-size:14px; font-weight:bold; }
+    .recibo-fila{ font-size:12px; margin-bottom:5px; }
+    .recibo-fila b{ color:#20281F; }
+    .recibo-concepto{ font-size:12px; margin:8px 0; padding:6px 8px; background:#F4F1E6; border-radius:4px; }
+    .firma-row{ display:flex; gap:30px; margin-top:16px; }
+    .firma{ flex:1; text-align:center; font-size:10.5px; color:#5B6252; }
+    .firma .linea{ border-top:1px solid #20281F; margin-bottom:4px; padding-top:22px; }
+    @media print{ body{padding:0;} }
+  </style></head><body>${htmlCuerpo}</body></html>`;
+  w.document.open();
+  w.document.write(doc);
+  w.document.close();
+  w.focus();
+  setTimeout(()=>{ try{ w.print(); }catch(e){} }, 300);
+}
+
+function bloqueRecibo(c, nombreSistema){
+  return `
+  <div class="recibo">
+    <div class="recibo-head">
+      <h2>${escapeHtml(nombreSistema)} — RECIBO DE PAGO</h2>
+      <div class="recibo-num">N° ${String(c.numero_recibo).padStart(6,'0')}</div>
+    </div>
+    <div class="recibo-fila"><b>Fecha:</b> ${escapeHtml(c.fecha)} &nbsp;&nbsp; <b>Hora:</b> ${escapeHtml(c.hora)}</div>
+    <div class="recibo-fila"><b>Recibí de (alumno):</b> ${escapeHtml(c.alumno_nombre)}</div>
+    <div class="recibo-fila"><b>Curso:</b> ${escapeHtml(c.curso||'—')} &nbsp;&nbsp; <b>Paralelo:</b> ${escapeHtml(c.paralelo||'—')} &nbsp;&nbsp; <b>Nivel:</b> ${escapeHtml(c.nivel||'—')}</div>
+    <div class="recibo-fila"><b>La cantidad de:</b> $${Number(c.valor).toFixed(2)} (${escapeHtml(c.valor_letras || numeroALetras(c.valor))})</div>
+    <div class="recibo-concepto"><b>POR CONCEPTO DE:</b> ${escapeHtml(c.concepto||'—')}</div>
+    <div class="firma-row">
+      <div class="firma"><div class="linea"></div>RECIBE<br>${escapeHtml(c.custodio_nombre||'')}</div>
+      <div class="firma"><div class="linea"></div>ENTREGA</div>
+    </div>
+  </div>`;
+}
+
+function imprimirReciboCobro(c){
+  const nombreSistema = state.config.nombre || 'Institución';
+  const cuerpo = [1,2,3].map(()=>bloqueRecibo(c, nombreSistema)).join('');
+  abrirVentanaImpresionA4(`Recibo de pago N° ${c.numero_recibo}`, cuerpo);
+}
+
+async function importarAlumnosDesdeExcel(file){
+  const msgEl = document.getElementById('import-alumnos-msg');
+  if(msgEl) msgEl.innerHTML = `<div class="hint">Leyendo archivo…</div>`;
+  try{
+    const buffer = await file.arrayBuffer();
+    const wb = XLSX.read(buffer, { type:'array' });
+    const hoja = wb.Sheets[wb.SheetNames[0]];
+    const filas = XLSX.utils.sheet_to_json(hoja, { defval:'' });
+
+    const clavePara = (fila, patron)=>{
+      const claves = Object.keys(fila);
+      const k = claves.find(c=> patron.test(c));
+      return k ? String(fila[k]).trim() : '';
+    };
+
+    const registros = filas.map(f=>({
+      nombre: clavePara(f, /alumno|nombre/i),
+      curso: clavePara(f, /curso/i),
+      paralelo: clavePara(f, /paralelo/i),
+      nivel: clavePara(f, /nivel/i),
+    })).filter(r=>r.nombre);
+
+    if(registros.length===0){
+      if(msgEl) msgEl.innerHTML = `<div class="err-msg">No se encontraron filas válidas. Revisa que el Excel tenga una columna "ALUMNO" con el nombre.</div>`;
+      return;
+    }
+
+    const TAM_LOTE = 500;
+    let importados = 0;
+    for(let i=0;i<registros.length;i+=TAM_LOTE){
+      const lote = registros.slice(i, i+TAM_LOTE);
+      const { error } = await sb.from('alumnos').upsert(lote, { onConflict:'nombre,curso,paralelo,nivel' });
+      if(error){
+        if(msgEl) msgEl.innerHTML = `<div class="err-msg">Error importando: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+      importados += lote.length;
+    }
+    await cargarDatosInternos();
+    render();
+    const msgEl2 = document.getElementById('import-alumnos-msg');
+    if(msgEl2) msgEl2.innerHTML = `<div class="ok-msg">${importados} fila(s) procesadas correctamente.</div>`;
+  } catch(err){
+    if(msgEl) msgEl.innerHTML = `<div class="err-msg">No se pudo leer el archivo: ${escapeHtml(err.message)}</div>`;
+  }
 }
 
 function imprimirFichaArticulo(a){
@@ -1278,6 +1617,10 @@ function bindGlobalEvents(){
   bindHistorialEvents();
   bindAdminEvents();
   bindConfigEvents();
+  bindAlumnosEvents();
+  bindCobrarEvents();
+  bindHistorialCobrosEvents();
+  bindAccesosEvents();
   bindModalEvents();
 }
 
@@ -1424,6 +1767,109 @@ function bindDevolucionEvents(){
   });
 }
 
+function bindAlumnosEvents(){
+  const btnNuevo = document.getElementById('btn-nuevo-alumno');
+  if(btnNuevo) btnNuevo.addEventListener('click', ()=>{ state.modal = {type:'alumno', data:null}; render(); });
+  document.querySelectorAll('[data-editar-alumno]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const alu = state.alumnos.find(a=>a.id===el.dataset.editarAlumno);
+      state.modal = {type:'alumno', data:alu};
+      render();
+    });
+  });
+  const buscar = document.getElementById('buscar-alumno');
+  if(buscar) buscar.addEventListener('input', (e)=>{ state.filters.alumnoBusqueda = e.target.value; render(); preserveFocus('buscar-alumno'); });
+
+  const btnImportar = document.getElementById('btn-importar-excel');
+  const inputFile = document.getElementById('input-excel-alumnos');
+  if(btnImportar && inputFile){
+    btnImportar.addEventListener('click', ()=> inputFile.click());
+    inputFile.addEventListener('change', async (e)=>{
+      const file = e.target.files[0];
+      if(!file) return;
+      await importarAlumnosDesdeExcel(file);
+      inputFile.value = '';
+    });
+  }
+}
+
+function bindCobrarEvents(){
+  const buscar = document.getElementById('cb-buscar-alumno');
+  if(buscar) buscar.addEventListener('input', (e)=>{ state.filters.cobroBusqueda = e.target.value; render(); preserveFocus('cb-buscar-alumno'); });
+
+  document.querySelectorAll('[data-seleccionar-alumno-cobro]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const alu = state.alumnos.find(a=>a.id===el.dataset.seleccionarAlumnoCobro);
+      if(alu){ state.cobroSeleccion = alu; state.filters.cobroBusqueda=''; render(); }
+    });
+  });
+
+  const btnCambiar = document.getElementById('btn-cambiar-alumno-cobro');
+  if(btnCambiar) btnCambiar.addEventListener('click', ()=>{ state.cobroSeleccion = null; state.filters.cobroBusqueda=''; render(); });
+
+  const valorInput = document.getElementById('cb-valor');
+  const valorLetrasEl = document.getElementById('cb-valor-letras');
+  if(valorInput && valorLetrasEl){
+    const actualizar = ()=>{
+      const v = parseFloat(valorInput.value);
+      valorLetrasEl.textContent = (v>0) ? numeroALetras(v) : ' ';
+    };
+    valorInput.addEventListener('input', actualizar);
+    actualizar();
+  }
+
+  const form = document.getElementById('form-cobro');
+  if(form) form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const sel = state.cobroSeleccion;
+    if(!sel) return;
+    const valor = parseFloat(document.getElementById('cb-valor').value);
+    const concepto = document.getElementById('cb-concepto').value.trim();
+    if(!valor || valor<=0){ alert('Ingresa un valor válido.'); return; }
+    if(!concepto){ alert('Ingresa el concepto del cobro.'); return; }
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if(submitBtn){ submitBtn.disabled = true; submitBtn.textContent = 'Guardando…'; }
+
+    const {fecha,hora,ts} = fechaHoraActual();
+    const valor_letras = numeroALetras(valor);
+    const { data, error } = await sb.from('cobros').insert({
+      alumno_id: sel.id, alumno_nombre: sel.nombre, curso: sel.curso, paralelo: sel.paralelo, nivel: sel.nivel,
+      valor, valor_letras, concepto,
+      custodio_nombre: state.session.nombre, custodio_cedula: state.session.cedula,
+      fecha, hora, ts
+    }).select().single();
+    if(error){ alert('No se pudo registrar el cobro: ' + error.message); if(submitBtn){submitBtn.disabled=false; submitBtn.textContent='Confirmar cobro';} return; }
+
+    await cargarDatosInternos();
+    state.cobroSeleccion = null;
+    state.filters.cobroBusqueda = '';
+    state.modal = { type:'recibo', data };
+    render();
+  });
+}
+
+function bindHistorialCobrosEvents(){
+  const inp = document.getElementById('filtro-hist-cobro-alumno');
+  if(inp) inp.addEventListener('input', (e)=>{ state.filters.histCobroAlumno = e.target.value; render(); preserveFocus('filtro-hist-cobro-alumno'); });
+  const btnLimpiar = document.getElementById('btn-limpiar-filtro-hist-cobro');
+  if(btnLimpiar) btnLimpiar.addEventListener('click', ()=>{ state.filters.histCobroAlumno=''; render(); });
+  document.querySelectorAll('[data-reimprimir-recibo]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const c = state.cobros.find(x=>x.id===el.dataset.reimprimirRecibo);
+      if(c) imprimirReciboCobro(c);
+    });
+  });
+  document.querySelectorAll('[data-eliminar-cobro]').forEach(el=>{
+    el.addEventListener('click', async ()=>{
+      if(!confirm('¿Eliminar este recibo del historial de cobros? Esta acción no se puede deshacer.')) return;
+      const { error } = await sb.from('cobros').delete().eq('id', el.dataset.eliminarCobro);
+      if(error){ alert('No se pudo eliminar: ' + error.message); return; }
+      await cargarDatosInternos();
+      render();
+    });
+  });
+}
+
 function bindHistorialEvents(){
   const selArt = document.getElementById('filtro-hist-articulo');
   if(selArt) selArt.addEventListener('change', (e)=>{ state.filters.histArticulo = e.target.value; render(); });
@@ -1431,6 +1877,27 @@ function bindHistorialEvents(){
   if(inpPer) inpPer.addEventListener('input', (e)=>{ state.filters.histPersona = e.target.value; render(); preserveFocus('filtro-hist-persona'); });
   const btnLimpiar = document.getElementById('btn-limpiar-filtros-hist');
   if(btnLimpiar) btnLimpiar.addEventListener('click', ()=>{ state.filters.histArticulo=''; state.filters.histPersona=''; render(); });
+  document.querySelectorAll('[data-eliminar-transaccion]').forEach(el=>{
+    el.addEventListener('click', async ()=>{
+      if(!confirm('¿Eliminar este registro del historial? Esto no revierte el estado actual del artículo, solo borra el registro. Esta acción no se puede deshacer.')) return;
+      const { error } = await sb.from('transacciones').delete().eq('id', el.dataset.eliminarTransaccion);
+      if(error){ alert('No se pudo eliminar: ' + error.message); return; }
+      await cargarDatosInternos();
+      render();
+    });
+  });
+}
+
+function bindAccesosEvents(){
+  document.querySelectorAll('[data-eliminar-acceso]').forEach(el=>{
+    el.addEventListener('click', async ()=>{
+      if(!confirm('¿Eliminar este registro de acceso? Esta acción no se puede deshacer.')) return;
+      const { error } = await sb.from('accesos').delete().eq('id', el.dataset.eliminarAcceso);
+      if(error){ alert('No se pudo eliminar: ' + error.message); return; }
+      await cargarDatosInternos();
+      render();
+    });
+  });
 }
 
 function bindAdminEvents(){
@@ -1494,6 +1961,45 @@ function bindModalEvents(){
   if(btnImprimirComp) btnImprimirComp.addEventListener('click', ()=>{ imprimirComprobante(state.modal.data); });
   const btnCerrarComp = document.getElementById('btn-cerrar-comprobante');
   if(btnCerrarComp) btnCerrarComp.addEventListener('click', ()=>{ state.modal=null; render(); });
+
+  // Recibo de cobro
+  const btnImprimirRecibo = document.getElementById('btn-imprimir-recibo');
+  if(btnImprimirRecibo) btnImprimirRecibo.addEventListener('click', ()=>{ imprimirReciboCobro(state.modal.data); });
+  const btnCerrarRecibo = document.getElementById('btn-cerrar-recibo');
+  if(btnCerrarRecibo) btnCerrarRecibo.addEventListener('click', ()=>{ state.modal=null; render(); });
+
+  // Formulario alumno
+  const formAlu = document.getElementById('form-alumno');
+  if(formAlu) formAlu.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const id = document.getElementById('alu-id').value;
+    const data = {
+      nombre: document.getElementById('alu-nombre').value.trim(),
+      curso: document.getElementById('alu-curso').value.trim(),
+      paralelo: document.getElementById('alu-paralelo').value.trim(),
+      nivel: document.getElementById('alu-nivel').value.trim(),
+    };
+    let error;
+    if(id){
+      ({ error } = await sb.from('alumnos').update(data).eq('id', id));
+    } else {
+      ({ error } = await sb.from('alumnos').insert(data));
+    }
+    if(error){ alert('No se pudo guardar el alumno: ' + error.message); return; }
+    await cargarDatosInternos();
+    state.modal = null;
+    render();
+  });
+  const btnDelAlu = document.getElementById('btn-eliminar-alumno');
+  if(btnDelAlu) btnDelAlu.addEventListener('click', async ()=>{
+    if(!confirm('¿Eliminar este alumno del sistema?')) return;
+    const id = document.getElementById('alu-id').value;
+    const { error } = await sb.from('alumnos').delete().eq('id', id);
+    if(error){ alert('No se pudo eliminar: ' + error.message); return; }
+    await cargarDatosInternos();
+    state.modal = null;
+    render();
+  });
 
   // Formulario: cambiar mi propio PIN
   const formPin = document.getElementById('form-cambiar-pin');
