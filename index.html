@@ -288,7 +288,7 @@ let state = {
   loginEmailTemp:'',
   loginAdminNombre:'',
   cedulaInput:'',
-  filters:{ histArticulo:'', histPersona:'', articuloEstado:'todos', articuloBusqueda:'', alumnoBusqueda:'', cobroBusqueda:'', histCobroAlumno:'' },
+  filters:{ histArticulo:'', histPersona:'', articuloEstado:'todos', articuloBusqueda:'', alumnoBusqueda:'', cobroBusqueda:'', histCobroAlumno:'', histCobroDesde:'', histCobroHasta:'' },
   cobroSeleccion:null,
   modal: null
 };
@@ -716,10 +716,10 @@ function personaForm(persona){
   <form id="form-persona">
     <input type="hidden" id="per-id" value="${p.id||''}">
     <div class="form-grid">
-      <div class="form-field full"><label>Nombre completo</label><input type="text" id="per-nombre" value="${escapeHtml(p.nombre)}" required></div>
-      <div class="form-field"><label>Documento / Cédula</label><input type="text" id="per-documento" class="mono" value="${escapeHtml(p.documento)}"></div>
+      <div class="form-field full"><label>Nombre completo</label><input type="text" id="per-nombre" value="${escapeHtml(p.nombre)}" oninput="this.value=this.value.toUpperCase()" required></div>
+      <div class="form-field"><label>Documento / Cédula</label><input type="text" id="per-documento" class="mono" value="${escapeHtml(p.documento)}" oninput="this.value=this.value.toUpperCase()"></div>
       <div class="form-field"><label>Teléfono</label><input type="text" id="per-telefono" class="mono" value="${escapeHtml(p.telefono)}"></div>
-      <div class="form-field full"><label>Área / Referencia</label><input type="text" id="per-area" value="${escapeHtml(p.area)}" placeholder="Ej. Departamento, curso, empresa…"></div>
+      <div class="form-field full"><label>Área / Referencia</label><input type="text" id="per-area" value="${escapeHtml(p.area)}" oninput="this.value=this.value.toUpperCase()" placeholder="Ej. Departamento, curso, empresa…"></div>
     </div>
     <div class="form-actions">
       ${(p.id && soySuperadmin()) ? `<button type="button" class="btn btn-danger btn-sm" id="btn-eliminar-persona" style="margin-right:auto;">Eliminar</button>`:''}
@@ -732,6 +732,10 @@ function personaForm(persona){
 /* ============================================================
    ALUMNOS
    ============================================================ */
+const CURSOS_OPCIONES = ['INICIAL II','PRIMERO','SEGUNDO','TERCERO','CUARTO','QUINTO','SEXTO','SEPTIMO','OCTAVO','NOVENO','DECIMO','PRIMERO BACH.','SEGUNDO BACH.','TERCERO BACH.'];
+const PARALELOS_OPCIONES = ['A','B','C','D','E','F','G'];
+const NIVELES_OPCIONES = ['EDUCACION INICIAL','EDUCACION GENERAL BASICA','BACHILLERATO - GENERAL UNIFICADO EN CIENCIAS'];
+
 function renderAlumnos(){
   const q = (state.filters.alumnoBusqueda||'').toLowerCase();
   let lista = state.alumnos.filter(a=> !q || [a.nombre,a.curso,a.paralelo,a.nivel].join(' ').toLowerCase().includes(q))
@@ -777,10 +781,25 @@ function alumnoForm(alumno){
   <form id="form-alumno">
     <input type="hidden" id="alu-id" value="${a.id||''}">
     <div class="form-grid">
-      <div class="form-field full"><label>Apellidos y nombres del alumno</label><input type="text" id="alu-nombre" value="${escapeHtml(a.nombre)}" required></div>
-      <div class="form-field"><label>Curso</label><input type="text" id="alu-curso" value="${escapeHtml(a.curso)}"></div>
-      <div class="form-field"><label>Paralelo</label><input type="text" id="alu-paralelo" value="${escapeHtml(a.paralelo)}"></div>
-      <div class="form-field full"><label>Nivel</label><input type="text" id="alu-nivel" value="${escapeHtml(a.nivel)}"></div>
+      <div class="form-field full"><label>Apellidos y nombres del alumno</label><input type="text" id="alu-nombre" value="${escapeHtml(a.nombre)}" oninput="this.value=this.value.toUpperCase()" required></div>
+      <div class="form-field"><label>Curso</label>
+        <select id="alu-curso">
+          <option value="">Selecciona…</option>
+          ${CURSOS_OPCIONES.map(c=>`<option value="${c}" ${a.curso===c?'selected':''}>${c}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-field"><label>Paralelo</label>
+        <select id="alu-paralelo">
+          <option value="">Selecciona…</option>
+          ${PARALELOS_OPCIONES.map(p=>`<option value="${p}" ${a.paralelo===p?'selected':''}>${p}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-field full"><label>Nivel</label>
+        <select id="alu-nivel">
+          <option value="">Selecciona…</option>
+          ${NIVELES_OPCIONES.map(n=>`<option value="${n}" ${a.nivel===n?'selected':''}>${n}</option>`).join('')}
+        </select>
+      </div>
     </div>
     <div class="form-actions">
       ${(a.id && soySuperadmin()) ? `<button type="button" class="btn btn-danger btn-sm" id="btn-eliminar-alumno" style="margin-right:auto;">Eliminar</button>`:''}
@@ -964,9 +983,9 @@ function renderCobrar(){
     <form id="form-cobro">
       <div class="form-grid">
         <div class="form-field"><label>Valor a cobrar (USD)</label><input type="number" step="0.01" min="0.01" id="cb-valor" required></div>
-        <div class="form-field"><label>Custodio responsable</label><input type="text" value="${escapeHtml(state.session.nombre)}" disabled></div>
+        <div class="form-field"><label>Recibe</label><input type="text" value="${escapeHtml(state.session.nombre)}" disabled></div>
         <div class="form-field full"><div class="hint" id="cb-valor-letras" style="margin-top:0;">&nbsp;</div></div>
-        <div class="form-field full"><label>Por concepto de</label><input type="text" id="cb-concepto" placeholder="Ej. Pensión mayo, matrícula, materiales…" required></div>
+        <div class="form-field full"><label>Por concepto de</label><input type="text" id="cb-concepto" placeholder="Ej. Convivencia, Aporte Voluntario, materiales…" required></div>
       </div>
       <div class="form-actions"><button type="submit" class="btn btn-primary">Confirmar cobro</button></div>
     </form>
@@ -975,19 +994,43 @@ function renderCobrar(){
   `;
 }
 
-function renderHistorialCobros(){
+function cobrosFiltrados(){
   const f = state.filters;
   let lista = [...state.cobros].sort((a,b)=>b.ts-a.ts);
   if(f.histCobroAlumno) lista = lista.filter(c=>c.alumno_nombre.toLowerCase().includes(f.histCobroAlumno.toLowerCase()));
+  if(f.histCobroDesde){
+    const desdeTs = new Date(f.histCobroDesde + 'T00:00:00').getTime();
+    lista = lista.filter(c=>c.ts >= desdeTs);
+  }
+  if(f.histCobroHasta){
+    const hastaTs = new Date(f.histCobroHasta + 'T23:59:59.999').getTime();
+    lista = lista.filter(c=>c.ts <= hastaTs);
+  }
+  return lista;
+}
+
+function renderHistorialCobros(){
+  const f = state.filters;
+  const lista = cobrosFiltrados();
   const totalValor = lista.reduce((s,c)=>s+Number(c.valor||0),0);
+  const hayFiltros = f.histCobroAlumno || f.histCobroDesde || f.histCobroHasta;
 
   return `
-  <div class="topbar"><div><h1>Historial de cobros</h1><div class="topbar-sub">${lista.length} recibo(s) · Total: $${totalValor.toFixed(2)}</div></div></div>
+  <div class="topbar">
+    <div><h1>Historial de cobros</h1><div class="topbar-sub">${lista.length} recibo(s) · Total: $${totalValor.toFixed(2)}</div></div>
+    <button class="btn btn-teal" id="btn-imprimir-historial-cobros">Imprimir historial</button>
+  </div>
   <div class="panel">
     <div class="panel-head">
       <div class="toolbar">
         <input class="text-input" id="filtro-hist-cobro-alumno" placeholder="Buscar por alumno…" value="${escapeHtml(f.histCobroAlumno)}">
-        ${f.histCobroAlumno ? `<button class="btn btn-ghost btn-sm" id="btn-limpiar-filtro-hist-cobro">Limpiar filtro</button>` : ''}
+        <label style="font-size:12px; color:var(--ink-soft); display:flex; align-items:center; gap:6px;">Desde
+          <input type="date" class="text-input" id="filtro-hist-cobro-desde" value="${f.histCobroDesde||''}">
+        </label>
+        <label style="font-size:12px; color:var(--ink-soft); display:flex; align-items:center; gap:6px;">Hasta
+          <input type="date" class="text-input" id="filtro-hist-cobro-hasta" value="${f.histCobroHasta||''}">
+        </label>
+        ${hayFiltros ? `<button class="btn btn-ghost btn-sm" id="btn-limpiar-filtro-hist-cobro">Limpiar filtro</button>` : ''}
       </div>
     </div>
     ${lista.length===0 ? emptyState('$','No se encontraron cobros con estos filtros.') : `
@@ -1388,7 +1431,7 @@ async function importarAlumnosDesdeExcel(file){
     const clavePara = (fila, patron)=>{
       const claves = Object.keys(fila);
       const k = claves.find(c=> patron.test(c));
-      return k ? String(fila[k]).trim() : '';
+      return k ? String(fila[k]).trim().toUpperCase() : '';
     };
 
     const registros = filas.map(f=>({
@@ -1421,6 +1464,56 @@ async function importarAlumnosDesdeExcel(file){
   } catch(err){
     if(msgEl) msgEl.innerHTML = `<div class="err-msg">No se pudo leer el archivo: ${escapeHtml(err.message)}</div>`;
   }
+}
+
+function abrirVentanaImpresionReporte(tituloVentana, htmlCuerpo){
+  const w = window.open('', '_blank', 'width=1000,height=800');
+  if(!w){ alert('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes para este sitio.'); return; }
+  const doc = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${escapeHtml(tituloVentana)}</title>
+  <style>
+    @page{ size:A4 landscape; margin:12mm; }
+    *{box-sizing:border-box;}
+    body{font-family:Arial, Helvetica, sans-serif; color:#20281F; padding:16px; margin:0;}
+    h1{font-size:18px; margin:0 0 2px;}
+    .sub{font-size:12px; color:#5B6252; margin-bottom:16px;}
+    table{width:100%; border-collapse:collapse; font-size:11.5px;}
+    th, td{padding:6px 8px; border-bottom:1px solid #DCD2B7; text-align:left;}
+    th{background:#F4F1E6; text-transform:uppercase; font-size:10px; letter-spacing:.5px;}
+    tfoot td{border-top:2px solid #20281F; border-bottom:none; font-weight:bold;}
+    @media print{ body{padding:0;} thead{display:table-header-group;} }
+  </style></head><body>${htmlCuerpo}</body></html>`;
+  w.document.open();
+  w.document.write(doc);
+  w.document.close();
+  w.focus();
+  setTimeout(()=>{ try{ w.print(); }catch(e){} }, 300);
+}
+
+function imprimirHistorialCobros(lista, desdeTexto, hastaTexto){
+  const nombreSistema = state.config.nombre || 'Institución';
+  const total = lista.reduce((s,c)=>s+Number(c.valor||0),0);
+  const filasHtml = lista.map(c=>`
+    <tr>
+      <td>${escapeHtml(String(c.numero_recibo).padStart(6,'0'))}</td>
+      <td>${escapeHtml(c.alumno_nombre)}</td>
+      <td>${escapeHtml(c.curso||'—')}</td>
+      <td>${escapeHtml(c.paralelo||'—')}</td>
+      <td>${escapeHtml(c.nivel||'—')}</td>
+      <td>$${Number(c.valor).toFixed(2)}</td>
+      <td>${escapeHtml(c.concepto||'—')}</td>
+      <td>${escapeHtml(c.custodio_nombre||'')}</td>
+      <td>${escapeHtml(c.fecha)}</td>
+    </tr>`).join('');
+  const rango = (desdeTexto || hastaTexto) ? `Del ${desdeTexto||'inicio'} al ${hastaTexto||'hoy'}` : 'Todos los registros';
+  const cuerpo = `
+    <h1>${escapeHtml(nombreSistema)} — Historial de cobros</h1>
+    <div class="sub">${escapeHtml(rango)} · ${lista.length} recibo(s) · Impreso el ${escapeHtml(new Date().toLocaleString('es-EC'))}</div>
+    <table>
+      <thead><tr><th>Recibo</th><th>Alumno</th><th>Curso</th><th>Paralelo</th><th>Nivel</th><th>Valor</th><th>Concepto</th><th>Custodio</th><th>Fecha</th></tr></thead>
+      <tbody>${filasHtml || '<tr><td colspan="9" style="text-align:center; color:#5B6252;">Sin registros en este rango.</td></tr>'}</tbody>
+      <tfoot><tr><td colspan="5" style="text-align:right;">Total</td><td>$${total.toFixed(2)}</td><td colspan="3"></td></tr></tfoot>
+    </table>`;
+  abrirVentanaImpresionReporte('Historial de cobros', cuerpo);
 }
 
 function imprimirFichaArticulo(a){
@@ -1851,8 +1944,16 @@ function bindCobrarEvents(){
 function bindHistorialCobrosEvents(){
   const inp = document.getElementById('filtro-hist-cobro-alumno');
   if(inp) inp.addEventListener('input', (e)=>{ state.filters.histCobroAlumno = e.target.value; render(); preserveFocus('filtro-hist-cobro-alumno'); });
+  const inpDesde = document.getElementById('filtro-hist-cobro-desde');
+  if(inpDesde) inpDesde.addEventListener('change', (e)=>{ state.filters.histCobroDesde = e.target.value; render(); });
+  const inpHasta = document.getElementById('filtro-hist-cobro-hasta');
+  if(inpHasta) inpHasta.addEventListener('change', (e)=>{ state.filters.histCobroHasta = e.target.value; render(); });
   const btnLimpiar = document.getElementById('btn-limpiar-filtro-hist-cobro');
-  if(btnLimpiar) btnLimpiar.addEventListener('click', ()=>{ state.filters.histCobroAlumno=''; render(); });
+  if(btnLimpiar) btnLimpiar.addEventListener('click', ()=>{ state.filters.histCobroAlumno=''; state.filters.histCobroDesde=''; state.filters.histCobroHasta=''; render(); });
+  const btnImprimirHist = document.getElementById('btn-imprimir-historial-cobros');
+  if(btnImprimirHist) btnImprimirHist.addEventListener('click', ()=>{
+    imprimirHistorialCobros(cobrosFiltrados(), state.filters.histCobroDesde, state.filters.histCobroHasta);
+  });
   document.querySelectorAll('[data-reimprimir-recibo]').forEach(el=>{
     el.addEventListener('click', ()=>{
       const c = state.cobros.find(x=>x.id===el.dataset.reimprimirRecibo);
@@ -1974,7 +2075,7 @@ function bindModalEvents(){
     e.preventDefault();
     const id = document.getElementById('alu-id').value;
     const data = {
-      nombre: document.getElementById('alu-nombre').value.trim(),
+      nombre: document.getElementById('alu-nombre').value.trim().toUpperCase(),
       curso: document.getElementById('alu-curso').value.trim(),
       paralelo: document.getElementById('alu-paralelo').value.trim(),
       nivel: document.getElementById('alu-nivel').value.trim(),
@@ -2066,10 +2167,10 @@ function bindModalEvents(){
     e.preventDefault();
     const id = document.getElementById('per-id').value;
     const data = {
-      nombre: document.getElementById('per-nombre').value.trim(),
-      documento: document.getElementById('per-documento').value.trim(),
+      nombre: document.getElementById('per-nombre').value.trim().toUpperCase(),
+      documento: document.getElementById('per-documento').value.trim().toUpperCase(),
       telefono: document.getElementById('per-telefono').value.trim(),
-      area: document.getElementById('per-area').value.trim(),
+      area: document.getElementById('per-area').value.trim().toUpperCase(),
     };
     let error;
     if(id){
