@@ -1349,17 +1349,18 @@ function abrirVentanaImpresionColumnas(tituloVentana, bloques){
     .col{ flex:1; padding:0 8mm; border-right:1px dashed #999; }
     .col:last-child{ border-right:none; }
     .col:first-child{ padding-left:0; }
-    .doc-head{ display:flex; justify-content:space-between; align-items:baseline; border-bottom:1.5px solid #20281F; padding-bottom:5px; margin-bottom:8px; }
+    .doc-head{ text-align:center; border-bottom:1.5px solid #20281F; padding-bottom:5px; margin-bottom:8px; }
     .doc-head h2{ font-size:13px; margin:0; }
     .doc-num{ font-family:'Courier New',monospace; font-size:13px; font-weight:bold; }
     .doc-sub{ font-size:10.5px; color:#5B6252; margin-bottom:8px; text-transform:uppercase; letter-spacing:.4px; }
+    .doc-sub-recibo{ display:flex; justify-content:space-between; align-items:baseline; }
     table{ width:100%; border-collapse:collapse; font-size:10.5px; margin-bottom:8px; }
     td{ padding:4px 3px; border-bottom:1px solid #DCD2B7; vertical-align:top; }
     td:first-child{ color:#5B6252; width:42%; }
     .caja{ font-size:10.5px; margin:6px 0; padding:5px 6px; background:#F4F1E6; border-radius:4px; }
-    .firma-row{ display:flex; gap:14px; margin-top:36px; }
+    .firma-row{ display:flex; gap:14px; margin-top:50px; }
     .firma{ flex:1; text-align:center; font-size:9.5px; color:#5B6252; }
-    .firma .linea{ border-top:1px solid #20281F; margin-bottom:4px; padding-top:34px; }
+    .firma .linea{ border-top:1px solid #20281F; margin-bottom:4px; padding-top:6px; }
     @media print{ body{padding:0;} }
   </style></head><body><div class="hoja">${columnasHtml}</div></body></html>`;
   w.document.open();
@@ -1419,9 +1420,11 @@ function bloqueRecibo(c, nombreSistema){
   return `
     <div class="doc-head">
       <h2>${escapeHtml(nombreSistema)}</h2>
-      <div class="doc-num">N° ${String(c.numero_recibo).padStart(6,'0')}</div>
     </div>
-    <div class="doc-sub">Recibo de pago</div>
+    <div class="doc-sub doc-sub-recibo">
+      <span>Recibo de pago</span>
+      <span class="doc-num">N° ${String(c.numero_recibo).padStart(6,'0')}</span>
+    </div>
     <table>
       <tr><td>Fecha</td><td>${escapeHtml(c.fecha)}</td></tr>
       <tr><td>Alumno</td><td>${escapeHtml(c.alumno_nombre)}</td></tr>
