@@ -71,6 +71,11 @@ create table if not exists public.transacciones (
   created_at timestamptz not null default now()
 );
 
+-- Si la tabla transacciones ya existía de una versión anterior con la
+-- restricción de "tipo" desactualizada (ej. sin tildes o con otro texto):
+alter table public.transacciones drop constraint if exists transacciones_tipo_check;
+alter table public.transacciones add constraint transacciones_tipo_check check (tipo in ('Préstamo','Devolución'));
+
 create table if not exists public.accesos (
   id uuid primary key default gen_random_uuid(),
   cedula text,

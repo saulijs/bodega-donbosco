@@ -655,9 +655,9 @@ function articuloForm(articulo){
   <form id="form-articulo">
     <input type="hidden" id="art-id" value="${a.id||''}">
     <div class="form-grid">
-      <div class="form-field full"><label>Nombre del artículo</label><input type="text" id="art-nombre" value="${escapeHtml(a.nombre)}" required></div>
-      <div class="form-field"><label>Marca</label><input type="text" id="art-marca" value="${escapeHtml(a.marca)}"></div>
-      <div class="form-field"><label>Modelo</label><input type="text" id="art-modelo" value="${escapeHtml(a.modelo)}"></div>
+      <div class="form-field full"><label>Nombre del artículo</label><input type="text" id="art-nombre" value="${escapeHtml(a.nombre)}" oninput="this.value=this.value.toUpperCase()" required></div>
+      <div class="form-field"><label>Marca</label><input type="text" id="art-marca" value="${escapeHtml(a.marca)}" oninput="this.value=this.value.toUpperCase()"></div>
+      <div class="form-field"><label>Modelo</label><input type="text" id="art-modelo" value="${escapeHtml(a.modelo)}" oninput="this.value=this.value.toUpperCase()"></div>
       <div class="form-field"><label>Número de serie</label><input type="text" id="art-serie" class="mono" value="${escapeHtml(a.serie)}"></div>
       <div class="form-field"><label>Fecha de ingreso</label><input type="date" id="art-fecha" value="${a.fecha_ingreso}"></div>
       <div class="form-field full"><label>Disponibilidad</label>
@@ -872,7 +872,18 @@ function renderDevolucion(){
             ${prestados.map(a=>`<option value="${a.id}" data-prestado-a="${escapeHtml(a.prestado_a||'')}">${escapeHtml(a.nombre)} ${a.prestado_a? '— en poder de '+escapeHtml(a.prestado_a):''}</option>`).join('')}
           </select>
         </div>
-        <div class="form-field full"><label>Persona que devuelve</label><input type="text" id="dv-persona-nombre" placeholder="Nombre de quien devuelve"></div>
+        <div class="form-field full">
+          <label>Persona que devuelve</label>
+          <select id="dv-persona-select" required>
+            <option value="">Selecciona una persona registrada…</option>
+            ${state.personas.sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(p=>`<option value="${p.id}">${escapeHtml(p.nombre)}${p.documento? ' · '+p.documento:''}</option>`).join('')}
+            <option value="__nueva__">+ Registrar nueva persona…</option>
+          </select>
+        </div>
+        <div class="form-field full" id="dv-nueva-persona-wrap" style="display:none;">
+          <label>Nombre de la nueva persona</label>
+          <input type="text" id="dv-persona-nombre-nueva" placeholder="Nombre completo" oninput="this.value=this.value.toUpperCase()">
+        </div>
         <div class="form-field"><label>Custodio que recibe</label><input type="text" value="${escapeHtml(state.session.nombre)}" disabled></div>
         <div class="form-field"><label>Fecha y hora</label><input type="text" value="${fechaHoraActual().fecha} · ${fechaHoraActual().hora}" disabled></div>
         <div class="form-field"><label>Condición al recibir</label>
@@ -1819,8 +1830,18 @@ function bindDevolucionEvents(){
   if(selArt) selArt.addEventListener('change', ()=>{
     const opt = selArt.options[selArt.selectedIndex];
     const prestado_a = opt ? opt.dataset.prestadoA : '';
-    const campoPersona = document.getElementById('dv-persona-nombre');
-    if(campoPersona && prestado_a) campoPersona.value = prestado_a;
+    const selPersona = document.getElementById('dv-persona-select');
+    if(selPersona && prestado_a){
+      const match = state.personas.find(p=>p.nombre === prestado_a);
+      if(match){
+        selPersona.value = match.id;
+        document.getElementById('dv-nueva-persona-wrap').style.display = 'none';
+      }
+    }
+  });
+  const selPer = document.getElementById('dv-persona-select');
+  if(selPer) selPer.addEventListener('change', ()=>{
+    document.getElementById('dv-nueva-persona-wrap').style.display = selPer.value==='__nueva__' ? 'block' : 'none';
   });
   const form = document.getElementById('form-devolucion');
   if(form) form.addEventListener('submit', async (e)=>{
@@ -1828,7 +1849,24 @@ function bindDevolucionEvents(){
     const articulo_id = document.getElementById('dv-articulo').value;
     const articulo = state.articulos.find(a=>a.id===articulo_id);
     if(!articulo) return;
-    const persona_nombre = document.getElementById('dv-persona-nombre').value.trim() || articulo.prestado_a || 'No especificado';
+
+    let persona_nombre = '';
+    const selVal = document.getElementById('dv-persona-select').value;
+    if(selVal === '__nueva__'){
+      persona_nombre = document.getElementById('dv-persona-nombre-nueva').value.trim();
+      if(!persona_nombre){ alert('Ingresa el nombre de la nueva persona.'); return; }
+      const { data: nueva, error: errPer } = await sb.from('personas')
+        .insert({ nombre: persona_nombre, documento:'', telefono:'', area:'' }).select().single();
+      if(errPer){ alert('No se pudo registrar la persona: ' + errPer.message); return; }
+      state.personas.push(nueva);
+    } else if(selVal){
+      const p = state.personas.find(p=>p.id===selVal);
+      persona_nombre = p ? p.nombre : '';
+    } else {
+      alert('Selecciona o registra la persona que devuelve.');
+      return;
+    }
+
     const condicion = document.getElementById('dv-condicion').value;
     const nuevoEstado = document.getElementById('dv-nuevo-estado').value;
     const observaciones = document.getElementById('dv-observaciones').value.trim();
@@ -2132,9 +2170,9 @@ function bindModalEvents(){
     e.preventDefault();
     const id = document.getElementById('art-id').value;
     const data = {
-      nombre: document.getElementById('art-nombre').value.trim(),
-      marca: document.getElementById('art-marca').value.trim(),
-      modelo: document.getElementById('art-modelo').value.trim(),
+      nombre: document.getElementById('art-nombre').value.trim().toUpperCase(),
+      marca: document.getElementById('art-marca').value.trim().toUpperCase(),
+      modelo: document.getElementById('art-modelo').value.trim().toUpperCase(),
       serie: document.getElementById('art-serie').value.trim(),
       fecha_ingreso: document.getElementById('art-fecha').value,
       estado: document.getElementById('art-estado').value,
