@@ -1254,7 +1254,7 @@ function comprobanteResumen(c){
   </table>
   <div class="form-actions">
     <button type="button" class="btn btn-ghost" id="btn-cerrar-comprobante">Listo</button>
-    <button type="button" class="btn btn-primary" id="btn-imprimir-comprobante">Imprimir comprobante</button>
+    <button type="button" class="btn btn-primary" id="btn-imprimir-comprobante">Imprimir comprobante (2 copias)</button>
   </div>`;
 }
 
@@ -1335,31 +1335,69 @@ function filaImp(etiqueta, valor){
   return `<tr><td>${escapeHtml(etiqueta)}</td><td>${valor===undefined||valor===null||valor==='' ? '—' : escapeHtml(String(valor))}</td></tr>`;
 }
 
-function imprimirComprobante(c){
-  const nombreSistema = state.config.nombre || 'Bodega';
-  const fechaImpresion = new Date().toLocaleString('es-EC');
-  const filas = [
-    filaImp('Artículo', c.articulo.nombre),
-    filaImp('Marca', c.articulo.marca),
-    filaImp('Modelo', c.articulo.modelo),
-    filaImp('N° Serie', c.articulo.serie),
-    filaImp('Estado del artículo', c.articulo.estado),
-    filaImp(c.tipo==='Préstamo' ? 'Condición al entregar' : 'Condición al recibir', c.condicion),
-    filaImp(c.tipo==='Préstamo' ? 'Persona a quien se presta' : 'Persona que devuelve', c.persona_nombre),
-    filaImp('Custodio responsable', c.custodio_nombre),
-    filaImp('Fecha', c.fecha),
-    filaImp('Hora', c.hora),
-    c.observaciones ? filaImp('Observaciones', c.observaciones) : ''
-  ].join('');
-  const cuerpo = `
-    <h1>${escapeHtml(nombreSistema)}</h1>
-    <div class="sub">Comprobante de ${c.tipo.toLowerCase()} · Impreso el ${escapeHtml(fechaImpresion)}</div>
-    <table>${filas}</table>
+/* Impresión en columnas lado a lado sobre una sola hoja A4 horizontal (2 o 3 copias) */
+function abrirVentanaImpresionColumnas(tituloVentana, bloques){
+  const w = window.open('', '_blank', 'width=1100,height=750');
+  if(!w){ alert('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes para este sitio.'); return; }
+  const columnasHtml = bloques.map(b=>`<div class="col">${b}</div>`).join('');
+  const doc = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${escapeHtml(tituloVentana)}</title>
+  <style>
+    @page{ size:A4 landscape; margin:8mm; }
+    *{box-sizing:border-box;}
+    body{font-family:Arial, Helvetica, sans-serif; color:#20281F; margin:0;}
+    .hoja{ display:flex; align-items:stretch; }
+    .col{ flex:1; padding:0 8mm; border-right:1px dashed #999; }
+    .col:last-child{ border-right:none; }
+    .col:first-child{ padding-left:0; }
+    .doc-head{ display:flex; justify-content:space-between; align-items:baseline; border-bottom:1.5px solid #20281F; padding-bottom:5px; margin-bottom:8px; }
+    .doc-head h2{ font-size:13px; margin:0; }
+    .doc-num{ font-family:'Courier New',monospace; font-size:13px; font-weight:bold; }
+    .doc-sub{ font-size:10.5px; color:#5B6252; margin-bottom:8px; text-transform:uppercase; letter-spacing:.4px; }
+    table{ width:100%; border-collapse:collapse; font-size:10.5px; margin-bottom:8px; }
+    td{ padding:4px 3px; border-bottom:1px solid #DCD2B7; vertical-align:top; }
+    td:first-child{ color:#5B6252; width:42%; }
+    .caja{ font-size:10.5px; margin:6px 0; padding:5px 6px; background:#F4F1E6; border-radius:4px; }
+    .firma-row{ display:flex; gap:14px; margin-top:36px; }
+    .firma{ flex:1; text-align:center; font-size:9.5px; color:#5B6252; }
+    .firma .linea{ border-top:1px solid #20281F; margin-bottom:4px; padding-top:34px; }
+    @media print{ body{padding:0;} }
+  </style></head><body><div class="hoja">${columnasHtml}</div></body></html>`;
+  w.document.open();
+  w.document.write(doc);
+  w.document.close();
+  w.focus();
+  setTimeout(()=>{ try{ w.print(); }catch(e){} }, 300);
+}
+
+function bloqueComprobante(c, nombreSistema){
+  return `
+    <div class="doc-head">
+      <h2>${escapeHtml(nombreSistema)}</h2>
+    </div>
+    <div class="doc-sub">Comprobante de ${c.tipo.toLowerCase()}</div>
+    <table>
+      <tr><td>Artículo</td><td>${escapeHtml(c.articulo.nombre)}</td></tr>
+      <tr><td>Marca</td><td>${escapeHtml(c.articulo.marca)||'—'}</td></tr>
+      <tr><td>Modelo</td><td>${escapeHtml(c.articulo.modelo)||'—'}</td></tr>
+      <tr><td>N° Serie</td><td>${escapeHtml(c.articulo.serie)||'—'}</td></tr>
+      <tr><td>Estado</td><td>${escapeHtml(c.articulo.estado)}</td></tr>
+      <tr><td>${c.tipo==='Préstamo'?'Condición al entregar':'Condición al recibir'}</td><td>${escapeHtml(c.condicion)}</td></tr>
+      <tr><td>${c.tipo==='Préstamo'?'Prestado a':'Devuelto por'}</td><td>${escapeHtml(c.persona_nombre)}</td></tr>
+      <tr><td>Custodio</td><td>${escapeHtml(c.custodio_nombre)}</td></tr>
+      <tr><td>Fecha</td><td>${escapeHtml(c.fecha)}</td></tr>
+      <tr><td>Hora</td><td>${escapeHtml(c.hora)}</td></tr>
+      ${c.observaciones ? `<tr><td>Observaciones</td><td>${escapeHtml(c.observaciones)}</td></tr>` : ''}
+    </table>
     <div class="firma-row">
       <div class="firma"><div class="linea"></div>Firma del custodio</div>
       <div class="firma"><div class="linea"></div>Firma de ${c.tipo==='Préstamo'?'quien recibe':'quien entrega'}</div>
     </div>`;
-  abrirVentanaImpresion(`Comprobante de ${c.tipo} — ${c.articulo.nombre}`, cuerpo);
+}
+
+function imprimirComprobante(c){
+  const nombreSistema = state.config.nombre || 'Bodega';
+  const bloques = [1,2].map(()=>bloqueComprobante(c, nombreSistema));
+  abrirVentanaImpresionColumnas(`Comprobante de ${c.tipo} — ${c.articulo.nombre}`, bloques);
 }
 
 function reciboResumen(c){
@@ -1377,57 +1415,33 @@ function reciboResumen(c){
   </div>`;
 }
 
-function abrirVentanaImpresionA4(tituloVentana, htmlCuerpo){
-  const w = window.open('', '_blank', 'width=794,height=1123');
-  if(!w){ alert('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes para este sitio.'); return; }
-  const doc = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${escapeHtml(tituloVentana)}</title>
-  <style>
-    @page{ size:A4; margin:8mm; }
-    *{box-sizing:border-box;}
-    body{font-family:Arial, Helvetica, sans-serif; color:#20281F; margin:0;}
-    .recibo{ height:90mm; padding:6mm 8mm; border-bottom:1px dashed #999; }
-    .recibo:last-child{ border-bottom:none; }
-    .recibo-head{ display:flex; justify-content:space-between; align-items:baseline; border-bottom:1.5px solid #20281F; padding-bottom:6px; margin-bottom:10px; }
-    .recibo-head h2{ font-size:14px; margin:0; }
-    .recibo-num{ font-family:'Courier New',monospace; font-size:14px; font-weight:bold; }
-    .recibo-fila{ font-size:12px; margin-bottom:5px; }
-    .recibo-fila b{ color:#20281F; }
-    .recibo-concepto{ font-size:12px; margin:8px 0; padding:6px 8px; background:#F4F1E6; border-radius:4px; }
-    .firma-row{ display:flex; gap:30px; margin-top:16px; }
-    .firma{ flex:1; text-align:center; font-size:10.5px; color:#5B6252; }
-    .firma .linea{ border-top:1px solid #20281F; margin-bottom:4px; padding-top:22px; }
-    @media print{ body{padding:0;} }
-  </style></head><body>${htmlCuerpo}</body></html>`;
-  w.document.open();
-  w.document.write(doc);
-  w.document.close();
-  w.focus();
-  setTimeout(()=>{ try{ w.print(); }catch(e){} }, 300);
-}
-
 function bloqueRecibo(c, nombreSistema){
   return `
-  <div class="recibo">
-    <div class="recibo-head">
-      <h2>${escapeHtml(nombreSistema)} — RECIBO DE PAGO</h2>
-      <div class="recibo-num">N° ${String(c.numero_recibo).padStart(6,'0')}</div>
+    <div class="doc-head">
+      <h2>${escapeHtml(nombreSistema)}</h2>
+      <div class="doc-num">N° ${String(c.numero_recibo).padStart(6,'0')}</div>
     </div>
-    <div class="recibo-fila"><b>Fecha:</b> ${escapeHtml(c.fecha)} &nbsp;&nbsp; <b>Hora:</b> ${escapeHtml(c.hora)}</div>
-    <div class="recibo-fila"><b>Recibí de (alumno):</b> ${escapeHtml(c.alumno_nombre)}</div>
-    <div class="recibo-fila"><b>Curso:</b> ${escapeHtml(c.curso||'—')} &nbsp;&nbsp; <b>Paralelo:</b> ${escapeHtml(c.paralelo||'—')} &nbsp;&nbsp; <b>Nivel:</b> ${escapeHtml(c.nivel||'—')}</div>
-    <div class="recibo-fila"><b>La cantidad de:</b> $${Number(c.valor).toFixed(2)} (${escapeHtml(c.valor_letras || numeroALetras(c.valor))})</div>
-    <div class="recibo-concepto"><b>POR CONCEPTO DE:</b> ${escapeHtml(c.concepto||'—')}</div>
+    <div class="doc-sub">Recibo de pago</div>
+    <table>
+      <tr><td>Fecha</td><td>${escapeHtml(c.fecha)}</td></tr>
+      <tr><td>Alumno</td><td>${escapeHtml(c.alumno_nombre)}</td></tr>
+      <tr><td>Curso</td><td>${escapeHtml(c.curso||'—')}</td></tr>
+      <tr><td>Paralelo</td><td>${escapeHtml(c.paralelo||'—')}</td></tr>
+      <tr><td>Nivel</td><td>${escapeHtml(c.nivel||'—')}</td></tr>
+      <tr><td>Valor</td><td>$${Number(c.valor).toFixed(2)}</td></tr>
+    </table>
+    <div class="caja"><b>Valor en letras:</b> ${escapeHtml(c.valor_letras || numeroALetras(c.valor))}</div>
+    <div class="caja"><b>POR CONCEPTO DE:</b> ${escapeHtml(c.concepto||'—')}</div>
     <div class="firma-row">
       <div class="firma"><div class="linea"></div>RECIBE<br>${escapeHtml(c.custodio_nombre||'')}</div>
       <div class="firma"><div class="linea"></div>ENTREGA</div>
-    </div>
-  </div>`;
+    </div>`;
 }
 
 function imprimirReciboCobro(c){
   const nombreSistema = state.config.nombre || 'Institución';
-  const cuerpo = [1,2,3].map(()=>bloqueRecibo(c, nombreSistema)).join('');
-  abrirVentanaImpresionA4(`Recibo de pago N° ${c.numero_recibo}`, cuerpo);
+  const bloques = [1,2,3].map(()=>bloqueRecibo(c, nombreSistema));
+  abrirVentanaImpresionColumnas(`Recibo de pago N° ${c.numero_recibo}`, bloques);
 }
 
 async function importarAlumnosDesdeExcel(file){
