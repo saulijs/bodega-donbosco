@@ -263,10 +263,21 @@ create policy "cobros_insert" on public.cobros for insert with check (public.is_
 create policy "cobros_delete" on public.cobros for delete using (public.is_superadmin());
 
 -- Chat del equipo: cualquier admin puede leer y escribir mensajes.
+-- Para borrar: el propio autor puede borrar su mensaje hasta 10 segundos
+-- despues de enviarlo (medido con la hora del servidor, no la del navegador);
+-- el superadministrador puede borrar cualquier mensaje en cualquier momento.
 drop policy if exists "mensajes_chat_select" on public.mensajes_chat;
 drop policy if exists "mensajes_chat_insert" on public.mensajes_chat;
+drop policy if exists "mensajes_chat_delete" on public.mensajes_chat;
 create policy "mensajes_chat_select" on public.mensajes_chat for select using (public.is_admin());
 create policy "mensajes_chat_insert" on public.mensajes_chat for insert with check (public.is_admin());
+create policy "mensajes_chat_delete" on public.mensajes_chat for delete using (
+  public.is_superadmin()
+  or (
+    autor_cedula = (select a.cedula from public.admins a where a.id = auth.uid())
+    and created_at > now() - interval '10 seconds'
+  )
+);
 
 -- ============================================================
 -- LISTO. Este script es seguro de volver a correr cuando quieras.

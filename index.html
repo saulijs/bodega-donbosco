@@ -243,7 +243,10 @@
   .chat-burbuja.mio{background:var(--accent-soft); border-color:var(--accent);}
   .chat-autor{font-size:10.5px; font-weight:700; color:var(--accent-dark); margin-bottom:2px;}
   .chat-texto{font-size:12.5px; color:var(--ink); white-space:pre-wrap; word-break:break-word; line-height:1.4;}
-  .chat-hora{font-size:9.5px; color:var(--ink-soft); margin-top:3px; text-align:right;}
+  .chat-pie{display:flex; align-items:center; justify-content:flex-end; gap:6px; margin-top:3px;}
+  .chat-hora{font-size:9.5px; color:var(--ink-soft);}
+  .chat-borrar{border:none; background:transparent; color:var(--ink-soft); font-size:11px; line-height:1; cursor:pointer; padding:1px 2px; border-radius:4px;}
+  .chat-borrar:hover{color:var(--danger); background:var(--danger-soft);}
   .chat-form{display:flex; gap:6px; margin-top:8px; flex-shrink:0;}
   .chat-form input{flex:1; min-width:0; padding:8px 10px; border:1.3px solid var(--border); border-radius:8px; background:var(--bg); font-size:12.5px;}
   .chat-form input:focus{outline:none; border-color:var(--accent);}
@@ -407,7 +410,11 @@ function conectarChatRealtime(){
     .on('postgres_changes', { event:'INSERT', schema:'public', table:'mensajes_chat' }, (payload)=>{
       const yaExiste = state.mensajesChat.some(m=>m.id===payload.new.id);
       if(!yaExiste) state.mensajesChat.push(payload.new);
-      if(state.view === 'chat') render();
+      render();
+    })
+    .on('postgres_changes', { event:'DELETE', schema:'public', table:'mensajes_chat' }, (payload)=>{
+      state.mensajesChat = state.mensajesChat.filter(m=>m.id !== payload.old.id);
+      render();
     })
     .subscribe();
 }
@@ -643,12 +650,17 @@ function renderPresencePanel(){
       <div class="chat-mensajes" id="chat-mensajes">
         ${mensajes.length===0 ? emptyState('✉','Sin mensajes todavía.') : mensajes.map(m=>{
           const esMio = m.autor_cedula === state.session.cedula;
+          const dentroDeTiempo = esMio && (Date.now() - Number(m.ts||0) <= 10000);
+          const puedeBorrar = soySuperadmin() || dentroDeTiempo;
           return `
           <div class="chat-burbuja-wrap ${esMio?'mio':''}">
             <div class="chat-burbuja ${esMio?'mio':''}">
               ${!esMio ? `<div class="chat-autor">${escapeHtml(m.autor_nombre)}</div>` : ''}
               <div class="chat-texto">${escapeHtml(m.mensaje)}</div>
-              <div class="chat-hora">${escapeHtml(m.hora||'')}</div>
+              <div class="chat-pie">
+                <span class="chat-hora">${escapeHtml(m.hora||'')}</span>
+                ${puedeBorrar ? `<button type="button" class="chat-borrar" data-eliminar-mensaje="${m.id}" data-propio="${esMio?'1':'0'}" title="Eliminar mensaje">✕</button>` : ''}
+              </div>
             </div>
           </div>`;
         }).join('')}
@@ -2226,6 +2238,19 @@ function bindChatEvents(){
     input.disabled = false;
     input.focus();
     if(error){ alert('No se pudo enviar el mensaje: ' + error.message); }
+    else { setTimeout(render, 10500); } // refresca para ocultar el botón de borrar tras los 10s
+  });
+
+  document.querySelectorAll('[data-eliminar-mensaje]').forEach(el=>{
+    el.addEventListener('click', async ()=>{
+      const id = el.dataset.eliminarMensaje;
+      const esPropio = el.dataset.propio === '1';
+      if(!esPropio && !confirm('¿Eliminar este mensaje de otra persona?')) return;
+      const { error } = await sb.from('mensajes_chat').delete().eq('id', id);
+      if(error){ alert('No se pudo eliminar el mensaje: ' + error.message); return; }
+      state.mensajesChat = state.mensajesChat.filter(m=>m.id!==id);
+      render();
+    });
   });
 }
 
