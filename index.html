@@ -217,11 +217,13 @@
   .access-row:last-child{border-bottom:none;}
   .access-dot{width:7px; height:7px; border-radius:50%; background:var(--teal); flex-shrink:0;}
 
-  /* ---------- PRESENCIA (usuarios conectados) ---------- */
+  /* ---------- PRESENCIA (usuarios conectados) + CHAT ---------- */
   .presence-panel{
-    width:210px; flex-shrink:0; background:var(--surface); border-left:1px solid var(--border);
-    padding:20px 16px; overflow-y:auto;
+    width:260px; flex-shrink:0; background:var(--surface); border-left:1px solid var(--border);
+    display:flex; flex-direction:column; min-height:0;
+    height:100vh; position:sticky; top:0; align-self:flex-start;
   }
+  .presence-section{padding:18px 16px 14px; border-bottom:1px solid var(--border); flex-shrink:0; max-height:38%; overflow-y:auto;}
   .presence-title{font-size:10.5px; text-transform:uppercase; letter-spacing:1.2px; color:var(--ink-soft); font-weight:700; margin-bottom:14px;}
   .presence-list{display:flex; flex-direction:column; gap:12px;}
   .presence-item{display:flex; align-items:center; gap:9px;}
@@ -231,20 +233,22 @@
   .presence-role{font-size:10.5px; color:var(--ink-soft); margin-top:1px;}
   .presence-empty{font-size:11.5px; color:var(--ink-soft); line-height:1.5; margin-top:10px;}
 
-  /* ---------- CHAT ---------- */
-  .chat-mensajes{flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px 4px 14px;}
+  /* ---------- CHAT (embebido debajo de "Conectados ahora") ---------- */
+  .chat-mini{flex:1; min-height:0; display:flex; flex-direction:column; padding:16px 16px 14px;}
+  .chat-mini .presence-title{margin-bottom:10px;}
+  .chat-mensajes{flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:2px 2px 8px;}
   .chat-burbuja-wrap{display:flex;}
   .chat-burbuja-wrap.mio{justify-content:flex-end;}
-  .chat-burbuja{max-width:75%; background:var(--surface-alt); border:1px solid var(--border); border-radius:12px; padding:8px 12px;}
+  .chat-burbuja{max-width:88%; background:var(--surface-alt); border:1px solid var(--border); border-radius:12px; padding:7px 10px;}
   .chat-burbuja.mio{background:var(--accent-soft); border-color:var(--accent);}
-  .chat-autor{font-size:11px; font-weight:700; color:var(--accent-dark); margin-bottom:2px;}
-  .chat-texto{font-size:13px; color:var(--ink); white-space:pre-wrap; word-break:break-word; line-height:1.4;}
-  .chat-hora{font-size:10px; color:var(--ink-soft); margin-top:4px; text-align:right;}
-  .chat-form{display:flex; gap:8px; margin-top:12px; border-top:1px solid var(--border); padding-top:12px;}
-  .chat-form input{flex:1; padding:10px 12px; border:1.3px solid var(--border); border-radius:8px; background:var(--bg); font-size:13px;}
+  .chat-autor{font-size:10.5px; font-weight:700; color:var(--accent-dark); margin-bottom:2px;}
+  .chat-texto{font-size:12.5px; color:var(--ink); white-space:pre-wrap; word-break:break-word; line-height:1.4;}
+  .chat-hora{font-size:9.5px; color:var(--ink-soft); margin-top:3px; text-align:right;}
+  .chat-form{display:flex; gap:6px; margin-top:8px; flex-shrink:0;}
+  .chat-form input{flex:1; min-width:0; padding:8px 10px; border:1.3px solid var(--border); border-radius:8px; background:var(--bg); font-size:12.5px;}
   .chat-form input:focus{outline:none; border-color:var(--accent);}
 
-  @media (max-width:1100px){
+  @media (max-width:1180px){
     .presence-panel{display:none;}
   }
   @media (max-width:840px){
@@ -547,7 +551,6 @@ function renderLogin(){
 const NAV = [
   { group:'General', items:[
     {id:'dashboard', label:'Panel general', icon:'◆'},
-    {id:'chat', label:'Chat del equipo', icon:'✉'},
   ]},
   { group:'Bodega', items:[
     {id:'prestamos', label:'Prestar artículo', icon:'↦'},
@@ -616,22 +619,45 @@ function renderPresencePanel(){
     if(b.cedula===state.session.cedula) return 1;
     return a.nombre.localeCompare(b.nombre);
   });
+  const mensajes = state.mensajesChat;
   return `
   <div class="presence-panel">
-    <div class="presence-title">Conectados ahora</div>
-    ${lista.length===0 ? `<div class="presence-empty">Solo tú, por ahora.</div>` : `
-      <div class="presence-list">
-        ${lista.map(p=>`
-          <div class="presence-item">
-            <div class="presence-dot"></div>
-            <div>
-              <div class="presence-name">${escapeHtml(p.nombre)}${p.cedula===state.session.cedula?' <span class="presence-you">(Tú)</span>':''}</div>
-              <div class="presence-role">${p.rol==='superadmin'?'Superadmin':'Admin'}</div>
+    <div class="presence-section">
+      <div class="presence-title">Conectados ahora</div>
+      ${lista.length===0 ? `<div class="presence-empty">Solo tú, por ahora.</div>` : `
+        <div class="presence-list">
+          ${lista.map(p=>`
+            <div class="presence-item">
+              <div class="presence-dot"></div>
+              <div>
+                <div class="presence-name">${escapeHtml(p.nombre)}${p.cedula===state.session.cedula?' <span class="presence-you">(Tú)</span>':''}</div>
+                <div class="presence-role">${p.rol==='superadmin'?'Superadmin':'Admin'}</div>
+              </div>
+            </div>`).join('')}
+        </div>
+        ${lista.length===1 ? `<div class="presence-empty">Eres el único conectado.</div>` : ''}
+      `}
+    </div>
+    <div class="chat-mini">
+      <div class="presence-title">Chat del equipo</div>
+      <div class="chat-mensajes" id="chat-mensajes">
+        ${mensajes.length===0 ? emptyState('✉','Sin mensajes todavía.') : mensajes.map(m=>{
+          const esMio = m.autor_cedula === state.session.cedula;
+          return `
+          <div class="chat-burbuja-wrap ${esMio?'mio':''}">
+            <div class="chat-burbuja ${esMio?'mio':''}">
+              ${!esMio ? `<div class="chat-autor">${escapeHtml(m.autor_nombre)}</div>` : ''}
+              <div class="chat-texto">${escapeHtml(m.mensaje)}</div>
+              <div class="chat-hora">${escapeHtml(m.hora||'')}</div>
             </div>
-          </div>`).join('')}
+          </div>`;
+        }).join('')}
       </div>
-      ${lista.length===1 ? `<div class="presence-empty">Eres el único conectado.</div>` : ''}
-    `}
+      <form id="form-chat" class="chat-form">
+        <input type="text" id="chat-mensaje-input" placeholder="Escribe un mensaje…" autocomplete="off" maxlength="500">
+        <button type="submit" class="btn btn-primary btn-sm">Enviar</button>
+      </form>
+    </div>
   </div>`;
 }
 
@@ -649,7 +675,6 @@ function renderView(){
     case 'alumnos': return renderAlumnos();
     case 'cobrar': return renderCobrar();
     case 'historial_cobros': return renderHistorialCobros();
-    case 'chat': return renderChat();
     default: return renderDashboard();
   }
 }
@@ -700,35 +725,6 @@ function renderDashboard(){
           </tr>`).join('')}
       </tbody>
     </table>`}
-  </div>
-  `;
-}
-
-/* ============================================================
-   CHAT DEL EQUIPO
-   ============================================================ */
-function renderChat(){
-  const mensajes = state.mensajesChat;
-  return `
-  <div class="topbar"><div><h1>Chat del equipo</h1><div class="topbar-sub">Mensajes entre custodios y administradores</div></div></div>
-  <div class="panel" style="max-width:720px; display:flex; flex-direction:column; height:70vh;">
-    <div class="chat-mensajes" id="chat-mensajes">
-      ${mensajes.length===0 ? emptyState('✉','Aún no hay mensajes. ¡Sé el primero en escribir!') : mensajes.map(m=>{
-        const esMio = m.autor_cedula === state.session.cedula;
-        return `
-        <div class="chat-burbuja-wrap ${esMio?'mio':''}">
-          <div class="chat-burbuja ${esMio?'mio':''}">
-            ${!esMio ? `<div class="chat-autor">${escapeHtml(m.autor_nombre)}</div>` : ''}
-            <div class="chat-texto">${escapeHtml(m.mensaje)}</div>
-            <div class="chat-hora">${escapeHtml(m.hora||'')}</div>
-          </div>
-        </div>`;
-      }).join('')}
-    </div>
-    <form id="form-chat" class="chat-form">
-      <input type="text" id="chat-mensaje-input" placeholder="Escribe un mensaje…" autocomplete="off" maxlength="500">
-      <button type="submit" class="btn btn-primary">Enviar</button>
-    </form>
   </div>
   `;
 }
