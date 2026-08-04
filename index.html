@@ -231,6 +231,19 @@
   .presence-role{font-size:10.5px; color:var(--ink-soft); margin-top:1px;}
   .presence-empty{font-size:11.5px; color:var(--ink-soft); line-height:1.5; margin-top:10px;}
 
+  /* ---------- CHAT ---------- */
+  .chat-mensajes{flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px 4px 14px;}
+  .chat-burbuja-wrap{display:flex;}
+  .chat-burbuja-wrap.mio{justify-content:flex-end;}
+  .chat-burbuja{max-width:75%; background:var(--surface-alt); border:1px solid var(--border); border-radius:12px; padding:8px 12px;}
+  .chat-burbuja.mio{background:var(--accent-soft); border-color:var(--accent);}
+  .chat-autor{font-size:11px; font-weight:700; color:var(--accent-dark); margin-bottom:2px;}
+  .chat-texto{font-size:13px; color:var(--ink); white-space:pre-wrap; word-break:break-word; line-height:1.4;}
+  .chat-hora{font-size:10px; color:var(--ink-soft); margin-top:4px; text-align:right;}
+  .chat-form{display:flex; gap:8px; margin-top:12px; border-top:1px solid var(--border); padding-top:12px;}
+  .chat-form input{flex:1; padding:10px 12px; border:1.3px solid var(--border); border-radius:8px; background:var(--bg); font-size:13px;}
+  .chat-form input:focus{outline:none; border-color:var(--accent);}
+
   @media (max-width:1100px){
     .presence-panel{display:none;}
   }
@@ -298,6 +311,7 @@ let state = {
   alumnos: [],
   cobros: [],
   conectados: [],      // custodios con la app abierta ahora mismo (Realtime Presence)
+  mensajesChat: [],
   session: null,      // {id, cedula, nombre}
   view: 'dashboard',
   loginError:'',
@@ -325,7 +339,7 @@ async function cargarConfigPublica(){
 
 /* ---------- Carga de todos los datos internos (requiere sesión activa) ---------- */
 async function cargarDatosInternos(){
-  const [adminsRes, personasRes, articulosRes, transaccionesRes, accesosRes, alumnosRes, cobrosRes] = await Promise.all([
+  const [adminsRes, personasRes, articulosRes, transaccionesRes, accesosRes, alumnosRes, cobrosRes, mensajesChatRes] = await Promise.all([
     sb.from('admins').select('*').order('fecha_registro', {ascending:true}),
     sb.from('personas').select('*').order('nombre', {ascending:true}),
     sb.from('articulos').select('*').order('nombre', {ascending:true}),
@@ -333,6 +347,7 @@ async function cargarDatosInternos(){
     sb.from('accesos').select('*').order('ts', {ascending:false}),
     sb.from('alumnos').select('*').order('nombre', {ascending:true}),
     sb.from('cobros').select('*').order('ts', {ascending:false}),
+    sb.from('mensajes_chat').select('*').order('ts', {ascending:true}),
   ]);
   state.admins = adminsRes.data || [];
   state.personas = personasRes.data || [];
@@ -341,6 +356,7 @@ async function cargarDatosInternos(){
   state.accesos = accesosRes.data || [];
   state.alumnos = alumnosRes.data || [];
   state.cobros = cobrosRes.data || [];
+  state.mensajesChat = mensajesChatRes.data || [];
 }
 
 /* ---------- Presencia en vivo (quién tiene la app abierta ahora mismo) ---------- */
@@ -376,6 +392,27 @@ function desconectarPresencia(){
     presenceChannel = null;
   }
   state.conectados = [];
+}
+
+/* ---------- Chat del equipo en vivo ---------- */
+let chatChannel = null;
+
+function conectarChatRealtime(){
+  if(chatChannel || !state.session) return;
+  chatChannel = sb.channel('mensajes-chat-realtime')
+    .on('postgres_changes', { event:'INSERT', schema:'public', table:'mensajes_chat' }, (payload)=>{
+      const yaExiste = state.mensajesChat.some(m=>m.id===payload.new.id);
+      if(!yaExiste) state.mensajesChat.push(payload.new);
+      if(state.view === 'chat') render();
+    })
+    .subscribe();
+}
+
+function desconectarChatRealtime(){
+  if(chatChannel){
+    sb.removeChannel(chatChannel);
+    chatChannel = null;
+  }
 }
 
 
@@ -510,6 +547,7 @@ function renderLogin(){
 const NAV = [
   { group:'General', items:[
     {id:'dashboard', label:'Panel general', icon:'◆'},
+    {id:'chat', label:'Chat del equipo', icon:'✉'},
   ]},
   { group:'Bodega', items:[
     {id:'prestamos', label:'Prestar artículo', icon:'↦'},
@@ -611,6 +649,7 @@ function renderView(){
     case 'alumnos': return renderAlumnos();
     case 'cobrar': return renderCobrar();
     case 'historial_cobros': return renderHistorialCobros();
+    case 'chat': return renderChat();
     default: return renderDashboard();
   }
 }
@@ -661,6 +700,35 @@ function renderDashboard(){
           </tr>`).join('')}
       </tbody>
     </table>`}
+  </div>
+  `;
+}
+
+/* ============================================================
+   CHAT DEL EQUIPO
+   ============================================================ */
+function renderChat(){
+  const mensajes = state.mensajesChat;
+  return `
+  <div class="topbar"><div><h1>Chat del equipo</h1><div class="topbar-sub">Mensajes entre custodios y administradores</div></div></div>
+  <div class="panel" style="max-width:720px; display:flex; flex-direction:column; height:70vh;">
+    <div class="chat-mensajes" id="chat-mensajes">
+      ${mensajes.length===0 ? emptyState('✉','Aún no hay mensajes. ¡Sé el primero en escribir!') : mensajes.map(m=>{
+        const esMio = m.autor_cedula === state.session.cedula;
+        return `
+        <div class="chat-burbuja-wrap ${esMio?'mio':''}">
+          <div class="chat-burbuja ${esMio?'mio':''}">
+            ${!esMio ? `<div class="chat-autor">${escapeHtml(m.autor_nombre)}</div>` : ''}
+            <div class="chat-texto">${escapeHtml(m.mensaje)}</div>
+            <div class="chat-hora">${escapeHtml(m.hora||'')}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+    <form id="form-chat" class="chat-form">
+      <input type="text" id="chat-mensaje-input" placeholder="Escribe un mensaje…" autocomplete="off" maxlength="500">
+      <button type="submit" class="btn btn-primary">Enviar</button>
+    </form>
   </div>
   `;
 }
@@ -1719,6 +1787,7 @@ function bindGlobalEvents(){
 
       state.session = { id:userId, cedula:adminCedula, nombre:adminNombre, rol:'superadmin' };
       conectarPresencia();
+      conectarChatRealtime();
       await cargarDatosInternos();
       state.view = 'dashboard';
       render();
@@ -1783,6 +1852,7 @@ function bindGlobalEvents(){
       state.loginStep = 'cedula';
       state.loginCedulaTemp = ''; state.loginEmailTemp = '';
       conectarPresencia();
+      conectarChatRealtime();
       await sb.from('accesos').insert({ cedula: adminRow.cedula, nombre: adminRow.nombre, fecha, hora, ts });
       await cargarDatosInternos();
       state.view = 'dashboard';
@@ -1805,6 +1875,7 @@ function bindGlobalEvents(){
   const btnLogout = document.getElementById('btn-logout');
   if(btnLogout) btnLogout.addEventListener('click', async ()=>{
     desconectarPresencia();
+    desconectarChatRealtime();
     await sb.auth.signOut();
     state.session = null; state.loginStep='cedula'; state.loginCedulaTemp=''; state.loginEmailTemp=''; state.loginError='';
     render();
@@ -1824,6 +1895,7 @@ function bindGlobalEvents(){
   bindCobrarEvents();
   bindHistorialCobrosEvents();
   bindAccesosEvents();
+  bindChatEvents();
   bindModalEvents();
 }
 
@@ -2135,6 +2207,29 @@ function bindAccesosEvents(){
       await cargarDatosInternos();
       render();
     });
+  });
+}
+
+function bindChatEvents(){
+  const cont = document.getElementById('chat-mensajes');
+  if(cont) cont.scrollTop = cont.scrollHeight;
+
+  const form = document.getElementById('form-chat');
+  if(form) form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const input = document.getElementById('chat-mensaje-input');
+    const mensaje = input.value.trim();
+    if(!mensaje) return;
+    input.value = '';
+    input.disabled = true;
+    const {fecha,hora,ts} = fechaHoraActual();
+    const { error } = await sb.from('mensajes_chat').insert({
+      autor_cedula: state.session.cedula, autor_nombre: state.session.nombre,
+      mensaje, fecha, hora, ts
+    });
+    input.disabled = false;
+    input.focus();
+    if(error){ alert('No se pudo enviar el mensaje: ' + error.message); }
   });
 }
 

@@ -121,6 +121,29 @@ alter table public.cobros drop constraint if exists cobros_numero_recibo_key;
 alter table public.cobros add constraint cobros_numero_recibo_key unique (numero_recibo);
 grant usage, select on sequence public.cobros_numero_recibo_seq to anon, authenticated;
 
+create table if not exists public.mensajes_chat (
+  id uuid primary key default gen_random_uuid(),
+  autor_cedula text,
+  autor_nombre text,
+  mensaje text not null,
+  fecha text,
+  hora text,
+  ts bigint,
+  created_at timestamptz not null default now()
+);
+
+-- Habilita la replicación en vivo (Realtime) para esta tabla; seguro de
+-- volver a correr, no falla si ya estaba habilitada.
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'mensajes_chat'
+  ) then
+    alter publication supabase_realtime add table public.mensajes_chat;
+  end if;
+end $$;
+
 -- ---------- Funciones auxiliares (evitan recursión infinita en RLS) ----------
 create or replace function public.is_admin()
 returns boolean
@@ -158,6 +181,7 @@ alter table public.transacciones enable row level security;
 alter table public.accesos enable row level security;
 alter table public.alumnos enable row level security;
 alter table public.cobros enable row level security;
+alter table public.mensajes_chat enable row level security;
 
 drop policy if exists "config_select_publico" on public.config;
 create policy "config_select_publico" on public.config for select using (true);
@@ -237,6 +261,12 @@ drop policy if exists "cobros_delete" on public.cobros;
 create policy "cobros_select" on public.cobros for select using (public.is_admin());
 create policy "cobros_insert" on public.cobros for insert with check (public.is_admin());
 create policy "cobros_delete" on public.cobros for delete using (public.is_superadmin());
+
+-- Chat del equipo: cualquier admin puede leer y escribir mensajes.
+drop policy if exists "mensajes_chat_select" on public.mensajes_chat;
+drop policy if exists "mensajes_chat_insert" on public.mensajes_chat;
+create policy "mensajes_chat_select" on public.mensajes_chat for select using (public.is_admin());
+create policy "mensajes_chat_insert" on public.mensajes_chat for insert with check (public.is_admin());
 
 -- ============================================================
 -- LISTO. Este script es seguro de volver a correr cuando quieras.
